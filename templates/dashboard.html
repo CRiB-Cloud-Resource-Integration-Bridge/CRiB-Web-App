@@ -1,0 +1,40 @@
+{% if connected %}
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <div class="stat-label">Connected providers</div>
+      <div class="stat-value">1</div>
+      <div class="stat-foot">{{ tag(provider_label, 'success') }}</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-label">Root resources</div>
+      <div class="stat-value">{{ rows|length if rows is not none else '—' }}</div>
+      <div class="stat-foot">{{ 'Within the 500-result limit' if connected.provider == 'google' else 'Sample data' }}</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-label">Workspace access</div>
+      <div class="stat-value stat-text">Read-only</div>
+    </div>
+  </div>
+  <div class="provider-hero">
+    <div class="provider-hero-content">
+      <div class="eyebrow">Connected storage</div>
+      <h2>{{ provider_label }} is connected</h2>
+      <p>{{ 'This connection uses sample files.' if connected.provider == 'mock' else 'Browse files permitted by your Google Drive connection.' }}</p>
+    </div>
+  </div>
+  <div class="section-head"><h3>Recent root resources</h3><a class="linkish" href="{{ url_for('files') }}">Browse all files</a></div>
+  {% if rows is none %}
+    <p class="notice error" role="alert">{{ listing_error }} <a class="linkish" href="{{ url_for('providers') }}">Manage connection</a></p>
+  {% elif rows %}
+    {{ file_table((rows|sort(attribute='modified', reverse=true))[:3]) }}
+  {% else %}
+    <p class="notice">This provider has no visible root resources.</p>
+  {% endif %}
+{% else %}
+  <div class="card empty-state">
+    <div class="empty-mark" aria-hidden="true">+</div>
+    <h2>No cloud storage connected yet.</h2>
+    <p>Use demo storage with sample data or authorize Google Drive when it is configured.</p>
+    {{ link('providers', 'Connect cloud storage') }}
+  </div>
+{% endif %}

@@ -1,0 +1,37 @@
+<div class="screen auth-layout">
+  <main id="main" class="auth-left">
+    {{ brand() }}
+    <form class="auth-form" method="post">
+      <div class="eyebrow">{{ 'Create your workspace' if page == 'signup' else 'Welcome back' }}</div>
+      <h1>{{ 'Create a CRiB account' if page == 'signup' else 'Sign in to CRiB' }}</h1>
+      <p>Use a test-only CRiB password for your workspace.</p>
+      {{ notices() }}
+
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if page=='signup' %}<div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="80" autocomplete="name" required></div>{% endif %}
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required></div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if page=='signup' else 'current-password' }}" required {% if page=='signup' %}minlength="12" aria-describedby="password-hint"{% endif %}></div>
+    {% if page=='signup' %}<p class="field-hint" id="password-hint">12 or more characters, including a number or symbol.</p>{% endif %}
+    <button class="btn btn-primary form-submit" type="submit">{{ 'Create account' if page=='signup' else 'Sign in' }}</button>
+
+      <div class="form-footer">
+        {% if page == 'signup' %}Already registered? <a class="linkish" href="{{ url_for('signin') }}">Sign in</a>
+        {% else %}New to CRiB? <a class="linkish" href="{{ url_for('signup') }}">Create account</a>{% endif %}
+      </div>
+    </form>
+  </main>
+  <aside class="auth-right">
+        <div class="auth-orb violet"></div>
+        <div class="auth-orb lime"></div>
+        <div class="auth-content">
+          {{ tag('CRiB') }}
+          <h2>{% if page == 'signup' %}Set up one<br>cloud workspace.{% else %}Less switching.<br>More finding.{% endif %}</h2>
+          <p>CRiB brings supported cloud-storage connections into one interface so files can be browsed through the same workflow.</p>
+          <div class="feature-list">
+            <div class="feature-row"><span>Connect</span><strong>Supported providers</strong></div>
+            <div class="feature-row"><span>Browse</span><strong>Unified resource view</strong></div>
+            <div class="feature-row"><span>Manage</span><strong>Connections in one place</strong></div>
+          </div>
+        </div>
+      </aside>
+    </div>

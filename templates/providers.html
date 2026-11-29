@@ -1,0 +1,43 @@
+{% if connected %}
+  <div class="card provider-row">
+    <div class="provider-icon" aria-hidden="true">{{ 'GD' if connected.provider == 'google' else 'DS' }}</div>
+    <div class="provider-row-copy">
+      <h2>{{ 'Google Drive' if connected.provider == 'google' else 'Demo storage' }}</h2>
+      <p>{{ 'Read-only access' if connected.provider == 'google' else 'Sample files · no cloud account' }}</p>
+    </div>
+    {{ tag('Connected', 'success') }}
+    {{ link('files', 'Browse files', 'light') }}
+  </div>
+  <div class="section-head"><h3>Connection actions</h3></div>
+  <div class="card provider-row">
+    {% if connected.provider == 'google' and google_enabled %}
+      {{ post('google_connect', 'Reauthorize Google Drive', 'light') }}
+    {% endif %}
+    <details>
+      <summary class="btn btn-light">Disconnect provider</summary>
+      <p>Remove this connection from your CRiB workspace. Your files stay with the provider.</p>
+      {{ post('disconnect', 'Confirm disconnect', 'danger') }}
+    </details>
+  </div>
+{% else %}
+  <div class="provider-grid">
+    <article class="card provider-card">
+      <div class="provider-card-top"><div class="provider-icon" aria-hidden="true">DS</div>{{ tag('Sample data', 'violet') }}</div>
+      <h2>Demo storage</h2>
+      <p>Browse and download sample files without authorizing an external account.</p>
+      {{ post('connect', 'Connect demo storage') }}
+    </article>
+    <article class="card provider-card">
+      <div class="provider-card-top"><div class="provider-icon" aria-hidden="true">GD</div>{{ tag('Read-only' if google_enabled else 'Unavailable') }}</div>
+      <h2>Google Drive</h2>
+      <p>{{ 'Continue to Google to authorize read-only access for your dedicated test account.' if google_enabled else 'This instance has no Google OAuth configuration.' }}</p>
+      {% if google_enabled %}{{ post('google_connect', 'Connect Google Drive') }}{% endif %}
+    </article>
+    {% for code, name in [('OD', 'OneDrive'), ('DB', 'Dropbox')] %}
+      <article class="card provider-card">
+        <div class="provider-card-top"><div class="provider-icon" aria-hidden="true">{{ code }}</div>{{ tag('Planned') }}</div>
+        <h2>{{ name }}</h2>
+      </article>
+    {% endfor %}
+  </div>
+{% endif %}

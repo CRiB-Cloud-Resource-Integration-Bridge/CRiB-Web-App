@@ -6,7 +6,7 @@ Cloud Resource Integration Bridge — COMP-2002 Web Development.
 
 The existing Penpot-derived interactive prototype remains in `prototype/` and is published separately at https://crib-cloud-resource-integration-bridge.github.io/CRiB-Web-App/. It uses simulated interactions.
 
-This branch adds a Python/Flask application using SQLite, server-rendered HTML and responsive CSS. It implements real CRiB accounts, server-side sessions, a user-scoped demo provider, folder navigation, search/filter, file details, actual sample-file downloads and disconnect. **The demo provider is not Google Drive.** No cloud account is accessed in demo mode. An optional real Google Drive adapter is available when explicitly configured. Use only synthetic credentials and dedicated Google test accounts.
+This branch adds a Python/Flask application using SQLite, Jinja templates adapted from the original prototype, and responsive CSS. It implements real CRiB accounts, server-side sessions, a user-scoped demo provider, folder navigation, search/filter, file details, actual sample-file downloads and disconnect. **The demo provider is not Google Drive.** No cloud account is accessed in demo mode. An optional real Google Drive adapter is available when explicitly configured. Use only synthetic credentials and dedicated Google test accounts.
 
 ### Local setup (Python 3.11+)
 
@@ -30,20 +30,29 @@ Open http://127.0.0.1:8000. Create a test account and connect Demo storage. Save
 
     python -m unittest discover -s tests -v
 
+Run the browser journey against a running mock-only instance with a disposable database:
+
+    python -m pip install playwright
+    python -m playwright install chromium
+    python tests/browser_journey.py
+
+Set `CRIB_TEST_URL` if using another loopback port. Set `CRIB_CHROMIUM` to use an installed Chromium binary. The journey creates synthetic accounts in the selected database. See [MVP verification and assessment notes](docs/MVP-VERIFICATION.md).
+
 ### Deployment
 
 GitHub Pages hosts only the original static prototype, not Flask. For a live demo use a Python web host or a dedicated server running Waitress behind an HTTPS reverse proxy. Set a strong persistent CRIB_SECRET_KEY, CRIB_HTTPS=1 and CRIB_DATABASE to a persistent writable file outside the repository. Start with:
 
     waitress-serve --listen=127.0.0.1:8000 --call app:create_app
 
-For managed hosting, use the platform's required listen address and PORT. Do not expose the Flask development server to the internet. Public deployment, live Google authorization, browser testing, and final team review remain separate tasks.
+For managed hosting, use the platform's required listen address and PORT. Do not expose the Flask development server to the internet. Public deployment, live Google authorization and independent team review are pending.
 
 ### Structure
 
 - app.py: routes, validation, authentication and session management
 - database/schema.sql: relational schema
 - services/providers/mock.py: provider adapter
-- templates/app.html and static/css/mvp.css: working interface
+- templates/: prototype-derived pages, workspace shell, forms and resource views
+- static/css/: copied prototype styles and application-specific responsive overrides
 - tests/test_app.py: integration checks
 - prototype/: preserved Assessment 1 demonstration
 - docs/working-docs/: original requirements and architecture

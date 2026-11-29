@@ -205,7 +205,15 @@ def create_app(config=None):
     @protected
     def dashboard():
         connected = connection()
-        return render_template("app.html", page="dashboard", connected=connected)
+        rows = None
+        listing_error = None
+        if connected:
+            try:
+                rows = provider().list()
+            except GoogleError as error:
+                listing_error = str(error)
+        return render_template("app.html", page="dashboard", connected=connected,
+                               rows=rows, listing_error=listing_error, provider_label=provider_label())
 
     @app.get("/providers")
     @protected
