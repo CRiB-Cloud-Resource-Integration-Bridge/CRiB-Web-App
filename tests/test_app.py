@@ -1,7 +1,9 @@
 import re
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from app import create_app
 
 class AppTest(unittest.TestCase):
@@ -47,6 +49,38 @@ class AppTest(unittest.TestCase):
         self.post(self.client, "/logout", "/dashboard")
         self.assertEqual(self.client.get("/dashboard").status_code, 302)
         self.assertEqual(self.post(self.client, "/signin", "/signin", email="one@example.test", password="Test-password-123").status_code, 302)
+
+    def test_session_and_connection_survive_restart(self):
+        self.signup(self.client, "one@example.test")
+        self.post(self.client, "/providers/mock/connect", "/providers")
+        cookie = self.client.get_cookie("session")
+        restarted = create_app(self.app.config).test_client()
+        restarted.set_cookie("session", cookie.value)
+        self.assertIn(b"Welcome.txt", restarted.get("/files").data)
+        with sqlite3.connect(self.app.config["DATABASE"]) as db:
+            db.execute("UPDATE sessions SET expires_at=0")
+        self.assertEqual(restarted.get("/files").location, "/signin")
+
+    def test_filename_is_escaped_and_missing_metadata_is_labeled(self):
+        self.signup(self.client, "one@example.test")
+        self.post(self.client, "/providers/mock/connect", "/providers")
+        resource = dict(id="1-welcome", name="<strong>Sample file</strong>",
+                        kind="file", provider="Demo storage (mock)", modified="",
+                        size=None, downloadable=False, parent="root")
+        with patch("app.MockProvider.get", return_value=resource):
+            page = self.client.get("/files/1-welcome").data
+        self.assertIn(b"&lt;strong&gt;Sample file&lt;/strong&gt;", page)
+        self.assertNotIn(b"<strong>Sample file</strong>", page)
+        self.assertIn(b"Unavailable", page)
+
+    def test_signup_validation(self):
+        response = self.post(self.client, "/signup", "/signup", name="Test",
+                             email="one@example.test", password="short")
+        self.assertIn(b"including a number or symbol", response.data)
+        self.signup(self.client, "one@example.test")
+        duplicate = self.app.test_client()
+        response = self.signup(duplicate, "one@example.test")
+        self.assertIn(b"Could not create this account", response.data)
 
     def test_csrf_and_bad_login(self):
         self.assertEqual(self.client.post("/signup", data={}).status_code, 400)

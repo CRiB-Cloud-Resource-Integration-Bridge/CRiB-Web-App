@@ -1,0 +1,52 @@
+{% if page == 'files' %}
+  <nav class="toolbar" aria-label="Folder navigation">
+    {{ link('files', 'Root', 'light') }}
+    {% if current %}{{ link('files', 'Up one folder', 'light', folder=current.parent) }}{% endif %}
+  </nav>
+  <form class="toolbar filters" method="get" action="{{ url_for('files') }}" role="search" aria-label="Filter resources">
+    <input type="hidden" name="folder" value="{{ folder }}">
+    <div class="field">
+      <label for="q">Search name</label>
+      <input class="search-box" id="q" name="q" type="search" value="{{ query }}" maxlength="100">
+    </div>
+    <div class="field">
+      <label for="kind">Type</label>
+      <select class="search-box" id="kind" name="kind">
+        {% for value, label in [('', 'All types'), ('folder', 'Folders'), ('file', 'Files')] %}
+          <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary">Apply</button>
+    {{ link('files', 'Reset', 'light', folder=folder) }}
+  </form>
+  <p class="muted">{{ 'Google Drive name matching covers visible folders and returns up to 500 results.' if provider_label == 'Google Drive' else 'Search covers all demo folders.' }}</p>
+  {% if rows %}
+    {{ file_table(rows) }}
+  {% else %}
+    <div class="card empty-state">
+      <h2>{{ 'No results' if query or kind else 'This folder is empty' }}</h2>
+      {% if query or kind %}{{ link('files', 'Clear filters', 'light', folder=folder) }}{% endif %}
+    </div>
+  {% endif %}
+{% else %}
+  <div class="detail-layout">
+    <div class="card preview-card"><div class="preview-file-icon" aria-hidden="true">FILE</div><h2>{{ item.name }}</h2></div>
+    <section class="card detail-panel">
+      <div class="detail-head"><h2>File information</h2>{{ tag('Available' if item.downloadable else 'Download unavailable', 'success' if item.downloadable else 'danger') }}</div>
+      <dl class="detail-list">
+        {% for label, value in [('Provider', item.provider), ('Type', item.kind|capitalize), ('Modified', item.modified or 'Unavailable'), ('Size', (item.size ~ ' bytes') if item.size is not none else 'Unavailable')] %}
+          <div class="detail-row"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+        {% endfor %}
+      </dl>
+      <div class="detail-actions">
+        {% if item.downloadable %}
+          {{ link('download', 'Download file', file_id=item.id) }}
+        {% else %}
+          <p role="status">Download is not permitted for this resource.</p>
+        {% endif %}
+        {{ link('files', 'Back to folder', 'light', folder=item.parent) }}
+      </div>
+    </section>
+  </div>
+{% endif %}

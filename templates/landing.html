@@ -1,0 +1,88 @@
+<div class="screen landing-screen">
+      <header class="landing-nav">
+        {{ brand() }}
+        <div class="landing-status">{{ tag('Assessment 2 development build', 'violet') }}</div>
+        <div class="landing-actions">
+          {% if g.user %}{{ link('dashboard', 'Workspace') }}{% else %}{{ link('signin', 'Sign in', 'light') }}{{ link('signup', 'Create account') }}{% endif %}
+        </div>
+      </header>
+
+      {{ notices() }}
+      <main id="main" class="landing-main landing-main-v2">
+        <div class="hero-copy">
+          {{ tag('Cloud Resource Integration Bridge', 'violet') }}
+          <h1>Your cloud files.<br><span class="accent-word">One interface.</span></h1>
+
+          <p class="hero-lead">
+            CRiB is designed to connect supported cloud-storage accounts and present their permitted files
+            through one consistent browser, so users do not have to keep switching between separate provider interfaces.
+          </p>
+
+          <p class="hero-support">
+            Try the workspace with sample files in Demo storage. Google Drive is available when read-only authorization is configured.
+          </p>
+
+          <div class="hero-actions">
+            {{ link('dashboard' if g.user else 'signup', 'Open your workspace') }}
+            {{ link('providers', 'View providers', 'light') }}
+          </div>
+
+          <div class="prototype-scope">
+            <strong>Available in the workspace</strong>
+            <span>Connect a provider, browse permitted resources, search, inspect file details and download eligible files.</span>
+          </div>
+        </div>
+
+        <div class="purpose-panel">
+          <div class="purpose-panel-head">
+            <div>
+              <div class="eyebrow">What CRiB demonstrates</div>
+              <h2>One workspace for supported cloud storage</h2>
+            </div>
+            {{ tag('Read-only access', 'success') }}
+          </div>
+
+          <div class="purpose-grid">
+            <article class="card purpose-card">
+              <span class="purpose-number">01</span>
+              <h3>Connect accounts</h3>
+              <p>Authorize supported providers from one application instead of managing each service separately.</p>
+            </article>
+
+            <article class="card purpose-card">
+              <span class="purpose-number">02</span>
+              <h3>Browse consistently</h3>
+              <p>Use one normalized file-browser layout for permitted folders and files from connected providers.</p>
+            </article>
+
+            <article class="card purpose-card">
+              <span class="purpose-number">03</span>
+              <h3>Access files</h3>
+              <p>Inspect file information and download eligible resources.</p>
+            </article>
+          </div>
+
+          <div class="unified-preview">
+            <div class="unified-preview-top">
+              <strong>Unified file browser</strong>
+              {{ tag('Example providers', 'violet') }}
+            </div>
+
+            <div class="unified-provider-row">
+              <span class="provider-icon small-provider-icon">GD</span>
+              <div><strong>Google Drive</strong><span>Optional read-only connection</span></div>
+            </div>
+
+            <div class="unified-provider-row planned">
+              <span class="provider-icon small-provider-icon">OD</span>
+              <div><strong>OneDrive</strong><span>Planned provider</span></div>
+            </div>
+
+            <div class="unified-provider-row planned">
+              <span class="provider-icon small-provider-icon">DB</span>
+              <div><strong>Dropbox</strong><span>Planned provider</span></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>

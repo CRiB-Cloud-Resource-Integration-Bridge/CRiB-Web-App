@@ -3,121 +3,127 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CRiB — Cloud Resource Integration Bridge">
   <title>CRiB · {{ page|capitalize }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mvp.css') }}">
+  {% for sheet in ['prototype-base', 'prototype-v2', 'mvp'] %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ sheet ~ '.css') }}">
+  {% endfor %}
 </head>
 <body>
-{% macro post(endpoint, label, style='primary') -%}
-<form method="post" action="{{ url_for(endpoint) }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<button class="btn {{ style }}" type="submit">{{ label }}</button>
-</form>
-{%- endmacro %}
-<header>
-  <a class="brand" href="{{ url_for('landing') }}"><span>C</span> CRiB</a>
-  <nav aria-label="Account navigation">
-  {% if g.user %}
-    <a href="{{ url_for('dashboard') }}">Workspace</a>
-    {{ post('logout', 'Sign out', 'secondary') }}
-  {% else %}
-    <a href="{{ url_for('signin') }}">Sign in</a>
-    <a class="btn primary" href="{{ url_for('signup') }}">Create account</a>
-  {% endif %}
-  </nav>
-</header>
-<div class="layout {{ 'signed-in' if g.user and page != 'landing' else '' }}">
-{% if g.user and page != 'landing' %}
-<aside>
-  <nav aria-label="Workspace navigation">
-    <a href="{{ url_for('dashboard') }}" {% if page=='dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-    <a href="{{ url_for('files') }}" {% if page in ['files','details'] %}aria-current="page"{% endif %}>Browse files</a>
-    <a href="{{ url_for('providers') }}" {% if page=='providers' %}aria-current="page"{% endif %}>Connected providers</a>
-  </nav>
-  <div class="profile"><strong>{{ g.user.name }}</strong><small>{{ g.user.email }}</small></div>
-</aside>
-{% endif %}
-<main id="main">
-{% for category,message in get_flashed_messages(with_categories=true) %}
-  <p class="notice {{ category }}" role="{{ 'alert' if category=='error' else 'status' }}">{{ message }}</p>
-{% endfor %}
-{% if page=='landing' %}
-  <section class="hero">
-    <div><p class="eyebrow">Cloud Resource Integration Bridge</p>
-    <h1>Your cloud files.<br><em>One interface.</em></h1>
-    <p>Connect supported storage, browse folders, search and download permitted resources from one workspace.</p>
-    <p class="muted">Assessment 2 development build. Demo storage is available; Google Drive is optional when configured. Use test credentials only. CRiB never asks for a cloud provider password.</p>
-    <a class="btn primary" href="{{ url_for('dashboard' if g.user else 'signup') }}">Open your workspace</a></div>
-    <div class="panel"><h2>One workspace</h2><p>01 · Connect a provider</p><p>02 · Browse and search</p><p>03 · Download permitted files</p><span class="tag">Demo storage available</span></div>
-  </section>
-{% elif page in ['signup','signin'] %}
-  <section class="panel auth">
-  <p class="eyebrow">CRiB account</p><h1>{{ 'Create account' if page=='signup' else 'Sign in' }}</h1>
-  <p>Use a separate, test-only CRiB password. Do not enter your Google password.</p>
-  <form method="post">
+{% macro brand() %}
+  <a class="brand" href="{{ url_for('landing') }}"><span class="brand-mark">C</span><span>CRiB</span></a>
+{% endmacro %}
+{% macro tag(label, style='') %}<span class="tag {{ style }}">{{ label }}</span>{% endmacro %}
+{% macro link(endpoint, label, style='primary') %}
+  <a class="btn btn-{{ style }}" href="{{ url_for(endpoint, **kwargs) }}">{{ label }}</a>
+{% endmacro %}
+{% macro post(endpoint, label, style='primary') %}
+  <form method="post" action="{{ url_for(endpoint) }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    {% if page=='signup' %}<label for="name">Name</label><input id="name" name="name" maxlength="80" autocomplete="name" required>{% endif %}
-    <label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
-    <label for="password">Password</label><input id="password" name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if page=='signup' else 'current-password' }}" required {% if page=='signup' %}minlength="12"{% endif %}>
-    {% if page=='signup' %}<small>12 or more characters, including a number or symbol.</small>{% endif %}
-    <button class="btn primary" type="submit">{{ 'Create account' if page=='signup' else 'Sign in' }}</button>
+    <button class="btn btn-{{ style }}" type="submit">{{ label }}</button>
   </form>
-  <p><a href="{{ url_for('signin' if page=='signup' else 'signup') }}">{{ 'Already registered? Sign in' if page=='signup' else 'New to CRiB? Create account' }}</a></p>
-  </section>
-{% elif page=='dashboard' %}
-  <p class="eyebrow">Dashboard</p><h1>Welcome, {{ g.user.name }}.</h1>
-  <section class="panel"><h2>{{ 'Your workspace is ready' if connected else 'No cloud storage connected yet' }}</h2>
-  <p>{% if connected %}{{ 'Google Drive is connected with read-only access.' if connected.provider=='google' else 'Demo storage is connected. No real cloud files are accessed.' }}{% else %}Connect a supported provider to start browsing files.{% endif %}</p>
-  <a class="btn primary" href="{{ url_for('files' if connected else 'providers') }}">{{ 'Browse files' if connected else 'Connect storage' }}</a></section>
-{% elif page=='providers' %}
-  <p class="eyebrow">Connection management</p><h1>Cloud providers</h1>
-  <div class="providers">
-    <section class="panel"><span class="tag">{{ 'Connected' if connected and connected.provider=='mock' else 'Not connected' }}</span><h2>Demo storage</h2><p>Sample Google Drive-style resources. No external authentication or cloud access occurs.</p>
-    {% if connected and connected.provider=='mock' %}
-      <a class="btn secondary" href="{{ url_for('files') }}">Browse</a>
-      <details><summary>Disconnect provider</summary><p>Confirm removal of your connection. Your CRiB account is unaffected.</p>{{ post('disconnect','Confirm disconnect','danger') }}</details>
-    {% elif not connected %}{{ post('connect','Connect demo storage') }}{% else %}<p>Disconnect your current provider first.</p>{% endif %}
-    </section>
-    <section class="panel"><span class="tag">{{ 'Connected' if connected and connected.provider=='google' else ('Available' if google_enabled else 'Not configured') }}</span><h2>Google Drive</h2>
-      <p>Read-only Google authorization for dedicated test accounts only. CRiB never receives your Google password.</p>
-      {% if connected and connected.provider=='google' %}
-        <a class="btn secondary" href="{{ url_for('files') }}">Browse</a>
-        {% if google_enabled %}{{ post('google_connect','Reauthorize Google Drive','secondary') }}{% endif %}
-        <details><summary>Disconnect Google Drive</summary><p>Remove access from CRiB and attempt to revoke Google authorization.</p>{{ post('disconnect','Confirm disconnect','danger') }}</details>
-      {% elif connected %}<p>Disconnect demo storage first.</p>
-      {% elif google_enabled %}{{ post('google_connect','Connect Google Drive') }}
-      {% else %}<p>OAuth credentials have not been configured.</p>{% endif %}
-    </section>
-    {% for name in ['OneDrive','Dropbox'] %}
-      <section class="panel"><span class="tag">Not configured</span><h2>{{ name }}</h2><p>External integration not available in this build.</p></section>
+{% endmacro %}
+{% macro notices() %}
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+  {% endfor %}
+{% endmacro %}
+{% macro file_table(items) %}
+  <div class="table" role="table" aria-label="Resources">
+    <div class="table-row table-head" role="row">
+      <div role="columnheader">NAME</div><div role="columnheader">TYPE</div>
+      <div role="columnheader">PROVIDER</div><div role="columnheader">MODIFIED</div>
+    </div>
+    {% for resource in items %}
+      <div class="table-row" role="row">
+        <div class="file-cell" role="cell">
+          <span aria-hidden="true" class="file-badge {{ 'folder' if resource.kind == 'folder' }}">{{ 'DIR' if resource.kind == 'folder' else 'FILE' }}</span>
+          <a class="linkish" href="{{ url_for('files', folder=resource.id) if resource.kind == 'folder' else url_for('details', file_id=resource.id) }}">{{ resource.name }}</a>
+        </div>
+        <div role="cell" class="muted">{{ resource.kind|capitalize }}</div>
+        <div role="cell" class="muted">{{ resource.provider }}</div>
+        <div role="cell" class="muted">{{ resource.modified or 'Unavailable' }}</div>
+      </div>
     {% endfor %}
   </div>
-{% elif page=='files' %}
-  <p class="eyebrow">Browse files · {{ provider_label }}</p><h1>{{ 'Search results' if query else (current.name if current else 'All files') }}</h1>
-  <p class="muted">{% if provider_label=='Google Drive' %}Read-only test connection. Browse up to 500 resources per result set; search uses Google Drive name matching. Binary downloads up to 20 MB; Google-native document exports are not included.{% else %}Sample data only. Search covers all demo folders.{% endif %}</p>
-  <div class="toolbar">
-    <a href="{{ url_for('files') }}">Root</a>
-    {% if current %}<a href="{{ url_for('files',folder=current.parent) }}">Up one folder</a>{% endif %}
-    <form method="get" action="{{ url_for('files') }}" class="filters">
-      <input type="hidden" name="folder" value="{{ folder }}">
-      <label for="q">Search name</label><input id="q" name="q" type="search" value="{{ query }}" maxlength="100">
-      <label for="kind">Type</label><select id="kind" name="kind">
-        {% for val,label in [('','All types'),('folder','Folders'),('file','Files')] %}<option value="{{ val }}" {% if kind==val %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select><button class="btn primary">Apply</button><a href="{{ url_for('files',folder=folder) }}">Reset</a>
-    </form>
+{% endmacro %}
+
+<a class="skip-link btn btn-light" href="#main">Skip to main content</a>
+<div id="app">
+{% if page == 'landing' %}
+  {% include 'landing.html' %}
+{% elif page in ['signin', 'signup'] %}
+  {% include 'auth.html' %}
+{% else %}
+  {% set section = {'dashboard': 'Dashboard', 'files': 'Browse files', 'details': 'Browse files', 'providers': 'Connected providers', 'error': 'CRiB'}[page] %}
+  <div class="screen {{ 'app-shell' if g.user }}">
+    {% if g.user %}
+      <aside class="sidebar">
+        {{ brand() }}
+        <nav class="sidebar-nav" aria-label="Workspace navigation">
+          {% for endpoint, label in [('dashboard','Dashboard'), ('files','Browse files'), ('providers','Connected providers')] %}
+            <a class="nav-item {{ 'active' if section == label }}" href="{{ url_for(endpoint) }}" {% if section == label %}aria-current="{{ 'location' if page == 'details' else 'page' }}"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+        <div class="profile">
+          <div class="profile-avatar" aria-hidden="true">{{ g.user.name[0]|upper }}</div>
+          <div class="profile-copy"><strong>{{ g.user.name }}</strong><span>{{ g.user.email }}</span></div>
+        </div>
+      </aside>
+    {% endif %}
+    <main id="main" class="app-main">
+      <header class="topbar">
+        {% if g.user %}
+          {% if page != 'files' %}
+            <form class="topbar-search" method="get" action="{{ url_for('files') }}" role="search">
+              <input class="search-box" name="q" type="search" maxlength="100" aria-label="Search files and folders" placeholder="Search files and folders" required>
+              <button class="btn btn-light">Search</button>
+            </form>
+          {% endif %}
+          <div class="topbar-spacer"></div>
+          {{ post('logout', 'Sign out', 'light') }}
+        {% else %}
+          {{ brand() }}
+        {% endif %}
+      </header>
+      <section class="content">
+        {{ notices() }}
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">{{ section }}</div>
+            {% if page == 'dashboard' %}
+              <h1>{{ 'Your CRiB workspace' if connected else 'Welcome, ' ~ g.user.name ~ '.' }}</h1>
+              <p>{{ 'Browse resources from your connected storage.' if connected else 'Connect a provider to start browsing files through CRiB.' }}</p>
+            {% elif page == 'providers' %}
+              <h1>{{ 'Connected providers' if connected else 'Add a cloud provider' }}</h1>
+              <p>Manage one storage connection per workspace.</p>
+            {% elif page == 'files' %}
+              <h1>{{ 'Search results' if query else (current.name if current else 'Browse files') }}</h1>
+              <p>{{ provider_label }} · {{ rows|length }} {{ 'resource' if rows|length == 1 else 'resources' }}{% if query %} for “{{ query }}”{% endif %}</p>
+            {% elif page == 'details' %}
+              <h1>File details</h1><p>Review the selected resource and its provider.</p>
+            {% else %}
+              <h1>Unable to continue</h1>
+            {% endif %}
+          </div>
+          {% if page == 'dashboard' and connected %}{{ link('files', 'Browse files') }}{% endif %}
+        </div>
+
+        {% if page == 'dashboard' %}
+          {% include 'dashboard.html' %}
+        {% elif page == 'providers' %}
+          {% include 'providers.html' %}
+        {% elif page in ['files', 'details'] %}
+          {% include 'resources.html' %}
+        {% else %}
+          <p class="notice error" role="alert">{{ error }}</p>
+          {% if provider_error and g.user %}{{ link('providers', 'Manage connection / reauthorize') }}{% endif %}
+          {{ link('dashboard' if g.user else 'landing', 'Return to CRiB', 'light') }}
+        {% endif %}
+      </section>
+    </main>
   </div>
-  {% if rows %}<div class="panel table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Provider</th><th>Modified</th></tr></thead><tbody>
-  {% for item in rows %}<tr><td><a href="{{ url_for('details',file_id=item.id) }}">{{ item.name }}</a></td><td>{{ item.kind|capitalize }}</td><td>{{ item.provider }}</td><td>{{ item.modified }}</td></tr>{% endfor %}
-  </tbody></table></div>{% else %}<section class="panel"><h2>No results</h2><p>Try a different search or filter.</p><a href="{{ url_for('files',folder=folder) }}">Clear filters</a></section>{% endif %}
-{% elif page=='details' %}
-  <p class="eyebrow">Resource details</p><h1>{{ item.name }}</h1>
-  <section class="panel"><dl><dt>Provider</dt><dd>{{ item.provider }}</dd><dt>Type</dt><dd>{{ item.kind }}</dd><dt>Modified</dt><dd>{{ item.modified }}</dd><dt>Size</dt><dd>{{ item.size if item.size is not none else 'Unavailable' }}{% if item.size is not none %} bytes{% endif %}</dd></dl>
-  {% if item.downloadable %}<a class="btn primary" href="{{ url_for('download',file_id=item.id) }}">Download file</a>{% else %}<p role="status">Download is not permitted for this resource.</p><button disabled class="btn secondary">Download unavailable</button>{% endif %}
-  <a class="btn secondary" href="{{ url_for('files',folder=item.parent) }}">Back to folder</a></section>
-{% elif page=='error' %}
-  <section class="panel"><h1>Unable to continue</h1><p role="alert">{{ error }}</p>{% if provider_error and g.user %}<p><a href="{{ url_for('providers') }}">Manage connection / reauthorize</a></p>{% endif %}<a href="{{ url_for('dashboard' if g.user else 'landing') }}">Return to CRiB</a></section>
 {% endif %}
-</main>
 </div>
-<footer>CRiB · COMP-2002 · Assessment 2 development build · Use test data only</footer>
 </body>
 </html>
