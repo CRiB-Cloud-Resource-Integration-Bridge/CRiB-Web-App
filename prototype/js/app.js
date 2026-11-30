@@ -1,5 +1,194 @@
 const app = document.querySelector('#app');
 
+let currentUser = null;
+let pendingNotice = null;
+let shownNotice = null;
+
+const NOTICE_STYLE = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%);z-index:20;max-width:560px;margin:0;padding:14px 20px;background:#17181d;color:#fff;font-size:14px;line-height:1.5;box-shadow:0 12px 32px rgba(0,0,0,.25);cursor:pointer;';
+
+async function api(path, { method = 'GET', body } = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new Error('Cannot reach the CRiB server. Is it running?');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error((data.error && data.error.message) || 'Something went wrong. Please try again.');
+    error.code = data.error && data.error.code;
+    if (error.code === 'NOT_LOGGED_IN' && currentUser) {
+      currentUser = null;
+      resetDriveData();
+      pendingNotice = 'Your session ended. Please sign in again.';
+      navigate('signin');
+    }
+    throw error;
+  }
+  return data;
+}
+
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+const safeUrl = (url) => (typeof url === 'string' && /^https:\/\//i.test(url) ? url : null);
+
+async function refreshUser() {
+  try {
+    currentUser = (await api('/auth/me')).user;
+  } catch {}
+}
+
+function formatSize(bytes) {
+  if (bytes === null || bytes === undefined) return '—';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+}
+
+function formatDate(iso) {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+const FILE_TYPES = {
+  'application/vnd.google-apps.folder': ['Folder', 'DIR'],
+  'application/vnd.google-apps.document': ['Google Doc', 'DOC'],
+  'application/vnd.google-apps.spreadsheet': ['Google Sheet', 'XLS'],
+  'application/vnd.google-apps.presentation': ['Google Slides', 'PPT'],
+  'application/pdf': ['PDF', 'PDF'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['Word document', 'DOC'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['Excel sheet', 'XLS'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['PowerPoint', 'PPT'],
+  'text/plain': ['Text file', 'TXT'],
+};
+
+function typeInfo(item) {
+  if (FILE_TYPES[item.mimeType]) return FILE_TYPES[item.mimeType];
+  const group = String(item.mimeType).split('/')[0];
+  if (group === 'image') return ['Image', 'IMG'];
+  if (group === 'video') return ['Video', 'VID'];
+  if (group === 'audio') return ['Audio', 'AUD'];
+  return ['File', 'FILE'];
+}
+
+const ROOT = { id: 'root', name: 'My Drive' };
+
+const files = {
+  status: 'idle',
+  path: [ROOT],
+  query: '',
+  items: [],
+  nextPageToken: null,
+  loadingMore: false,
+  error: null,
+  request: 0,
+  selected: null,
+  selectedWhere: '',
+};
+
+const overview = { status: 'idle', items: [], more: false, error: null };
+
+function resetDriveData() {
+  Object.assign(files, { status: 'idle', path: [ROOT], query: '', items: [], nextPageToken: null, loadingMore: false, error: null, selected: null, selectedWhere: '' });
+  Object.assign(overview, { status: 'idle', items: [], more: false, error: null });
+}
+
+async function handleDriveProblem(error) {
+  if (error.code === 'DRIVE_EXPIRED' || error.code === 'DRIVE_NOT_CONNECTED') await refreshUser();
+}
+
+async function loadOverview() {
+  overview.status = 'loading';
+  try {
+    const data = await api('/auth/drive/files?folderId=root');
+    overview.items = data.items;
+    overview.more = Boolean(data.nextPageToken);
+    overview.status = 'ready';
+  } catch (error) {
+    if (!currentUser) return;
+    overview.status = 'error';
+    overview.error = error.message;
+    await handleDriveProblem(error);
+  }
+  render();
+}
+
+async function loadFiles({ append = false } = {}) {
+  const request = (files.request += 1);
+  files.status = append ? files.status : 'loading';
+  files.loadingMore = append;
+  files.error = null;
+
+  const params = new URLSearchParams();
+  if (files.query) params.set('q', files.query);
+  else params.set('folderId', files.path[files.path.length - 1].id);
+  if (append && files.nextPageToken) params.set('pageToken', files.nextPageToken);
+
+  try {
+    const data = await api(`/auth/drive/files?${params}`);
+    if (request !== files.request) return;
+    files.items = append ? files.items.concat(data.items) : data.items;
+    files.nextPageToken = data.nextPageToken;
+    files.status = 'ready';
+  } catch (error) {
+    if (request !== files.request || !currentUser) return;
+    files.status = 'error';
+    files.error = error.message;
+    await handleDriveProblem(error);
+  }
+  files.loadingMore = false;
+  render();
+}
+
+function browse(path, query = '') {
+  files.path = path;
+  files.query = query;
+  files.items = [];
+  files.nextPageToken = null;
+  files.status = 'idle';
+  navigate('files');
+}
+
+function openItem(id) {
+  const item = files.items.concat(overview.items).find((entry) => entry.id === id);
+  if (!item) return;
+  const fromDashboard = currentRoute() === 'dashboard';
+  if (item.kind === 'folder') {
+    const start = fromDashboard || files.query ? [ROOT] : files.path;
+    browse(start.concat({ id: item.id, name: item.name }));
+  } else {
+    files.selected = item;
+    files.selectedWhere = fromDashboard ? ROOT.name : files.query ? 'Found by search' : files.path[files.path.length - 1].name;
+    navigate('details');
+  }
+}
+
+async function disconnectDrive() {
+  try {
+    await api('/auth/drive/disconnect', { method: 'POST' });
+    await refreshUser();
+    resetDriveData();
+    pendingNotice = 'Google Drive was disconnected. CRiB can no longer see your files.';
+    navigate(workspaceRoute());
+  } catch (error) {
+    pendingNotice = error.message;
+    render();
+  }
+}
+
 const routes = {
   landing: renderLanding,
   signin: () => renderAuth('signin'),
@@ -9,31 +198,84 @@ const routes = {
   authorize: renderAuthorize,
   dashboard: renderDashboard,
   files: renderFiles,
-  folder: renderFolder,
-  search: renderSearchResults,
   details: renderFileDetails,
   manage: renderProviderManagement,
   error: renderConnectionError,
-  loading: renderLoading,
-  noresults: renderNoResults,
 };
 
+const publicRoutes = ['landing', 'signin', 'signup'];
+
 function navigate(route) {
-  window.location.hash = route;
+  if (currentRoute() === route) render();
+  else window.location.hash = route;
 }
 
 function currentRoute() {
   return window.location.hash.replace('#', '') || 'landing';
 }
 
+function workspaceRoute() {
+  const drive = currentUser.drive;
+  if (drive.connected) return 'dashboard';
+  return drive.status === 'expired' ? 'error' : 'empty';
+}
+
+function detourFor(route) {
+  const home = workspaceRoute();
+  if (route === 'signin' || route === 'signup') return home;
+  if (route === 'empty' || route === 'error') return home === route ? null : home;
+  if (['dashboard', 'files', 'details'].includes(route) && home !== 'dashboard') return home;
+  if (route === 'details' && !files.selected) return 'files';
+  return null;
+}
+
 function render() {
   const route = currentRoute();
+  if (!currentUser && !publicRoutes.includes(route)) return navigate('signin');
+  if (currentUser) {
+    const detour = detourFor(route);
+    if (detour) return navigate(detour);
+  }
+
   const renderer = routes[route] || renderLanding;
   app.innerHTML = renderer();
+  drawNotice(route);
   bindActions();
+
+  if (currentUser && route === 'dashboard' && overview.status === 'idle') loadOverview();
+  if (currentUser && route === 'files' && files.status === 'idle') loadFiles();
+}
+
+function drawNotice(route) {
+  if (pendingNotice) {
+    const mine = { text: pendingNotice, route };
+    shownNotice = mine;
+    pendingNotice = null;
+    setTimeout(() => { if (shownNotice === mine) hideNotice(); }, 8000);
+  }
+  if (shownNotice && shownNotice.route !== route) shownNotice = null;
+  if (shownNotice) {
+    app.insertAdjacentHTML('beforeend', `<div class="notice" data-notice role="status" title="Click to close" style="${NOTICE_STYLE}">${esc(shownNotice.text)}</div>`);
+  }
+}
+
+function hideNotice() {
+  shownNotice = null;
+  document.querySelectorAll('[data-notice]').forEach((element) => element.remove());
 }
 
 function bindActions() {
+  document.querySelectorAll('[data-notice]').forEach((element) => element.addEventListener('click', hideNotice));
+  document.querySelectorAll('[data-auth-form]').forEach((form) => {
+    form.addEventListener('submit', (event) => submitAuthForm(event, form.dataset.authForm));
+  });
+  document.querySelectorAll('[data-logout]').forEach((element) => {
+    element.addEventListener('click', logout);
+  });
+  document.querySelectorAll('[data-disconnect]').forEach((element) => {
+    element.addEventListener('click', disconnectDrive);
+  });
+
   document.querySelectorAll('[data-route]').forEach((element) => {
     element.addEventListener('click', (event) => {
       event.preventDefault();
@@ -41,10 +283,46 @@ function bindActions() {
     });
   });
 
+  document.querySelectorAll('[data-open-item]').forEach((row) => {
+    row.addEventListener('click', (event) => {
+      event.preventDefault();
+      openItem(row.dataset.openItem);
+    });
+  });
+
+  document.querySelectorAll('[data-crumb]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      browse(files.path.slice(0, Number(link.dataset.crumb) + 1));
+    });
+  });
+
+  document.querySelectorAll('[data-clear-search]').forEach((element) => {
+    element.addEventListener('click', (event) => {
+      event.preventDefault();
+      browse(files.path);
+    });
+  });
+
+  document.querySelectorAll('[data-load-more]').forEach((element) => {
+    element.addEventListener('click', () => {
+      loadFiles({ append: true });
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-retry]').forEach((element) => {
+    element.addEventListener('click', () => {
+      if (element.dataset.retry === 'overview') overview.status = 'idle';
+      else files.status = 'idle';
+      render();
+    });
+  });
+
   document.querySelectorAll('[data-search-input]').forEach((searchInput) => {
     searchInput.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
-      navigate(searchInput.value.trim() ? 'search' : 'noresults');
+      browse(files.path, searchInput.value.trim().slice(0, 100));
     });
   });
 }
@@ -66,7 +344,7 @@ function brand() {
   `;
 }
 
-function appShell(active, title, subtitle, body, actions = '', searchValue = 'Search files and folders') {
+function appShell(active, title, subtitle, body, actions = '', searchPlaceholder = 'Search files and folders', searchText = '') {
   const nav = [
     ['Dashboard', 'dashboard'],
     ['Browse files', 'files'],
@@ -86,13 +364,14 @@ function appShell(active, title, subtitle, body, actions = '', searchValue = 'Se
           `).join('')}
         </nav>
 
-        <div class="profile" aria-label="Prototype user">
-          <div class="profile-avatar">U</div>
+        <div class="profile" aria-label="Signed-in user">
+          <div class="profile-avatar">${esc(Array.from(currentUser.name || 'U')[0].toUpperCase())}</div>
           <div class="profile-copy">
-            <strong>User</strong>
-            <span>user@example.com</span>
+            <strong>${esc(currentUser.name)}</strong>
+            <span>${esc(currentUser.email)}</span>
           </div>
         </div>
+        <button class="btn btn-light" type="button" data-logout>Sign out</button>
       </aside>
 
       <main class="app-main">
@@ -101,8 +380,10 @@ function appShell(active, title, subtitle, body, actions = '', searchValue = 'Se
             class="search-box topbar-search"
             data-search-input
             type="search"
+            maxlength="100"
             aria-label="Search files and folders"
-            placeholder="${searchValue}"
+            placeholder="${esc(searchPlaceholder)}"
+            value="${esc(searchText)}"
           >
           <div class="topbar-spacer"></div>
           ${tag('Interactive prototype', 'success')}
@@ -124,6 +405,58 @@ function appShell(active, title, subtitle, body, actions = '', searchValue = 'Se
   `;
 }
 
+function fileTable(items) {
+  return `
+    <div class="table">
+      <div class="table-row table-head">
+        <div>NAME</div><div>TYPE</div><div>PROVIDER</div><div>MODIFIED</div><div></div>
+      </div>
+      ${items.map((item) => {
+        const [typeName, badge] = typeInfo(item);
+        return `
+        <a class="table-row" href="#files" data-open-item="${esc(item.id)}">
+          <div class="file-cell"><span class="file-badge ${item.kind === 'folder' ? 'folder' : ''}">${badge}</span><span>${esc(item.name)}</span></div>
+          <div class="muted">${esc(typeName)}</div>
+          <div class="muted">Google Drive</div>
+          <div class="muted">${esc(formatDate(item.modifiedAt))}</div>
+          <div class="row-action muted">•••</div>
+        </a>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function loadingTable() {
+  const skeleton = Array.from({ length: 6 }, () => `
+    <div class="loading-row">
+      <div class="loading-line"></div><div class="loading-line"></div><div class="loading-line"></div><div class="loading-line"></div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="table">
+      <div class="table-row table-head"><div>NAME</div><div>TYPE</div><div>PROVIDER</div><div>MODIFIED</div><div></div></div>
+      ${skeleton}
+    </div>
+  `;
+}
+
+function problemCard(message, retryWhat) {
+  return `
+    <div class="card error-card">
+      <div class="error-mark">!</div>
+      <div>
+        ${tag('Could not load files', 'danger')}
+        <h2 style="margin:14px 0 0;">Something went wrong</h2>
+        <p class="muted" style="line-height:1.6;">${esc(message)}</p>
+        <div class="hero-actions" style="margin-top:20px;">
+          <button class="btn btn-primary" type="button" data-retry="${retryWhat}">Try again</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderLanding() {
   return `
     <div class="screen landing-screen">
@@ -131,8 +464,9 @@ function renderLanding() {
         ${brand()}
         <div class="landing-status">${tag('Interactive Assessment 1 prototype', 'violet')}</div>
         <div class="landing-actions">
-          ${button('Sign in', 'signin', 'light')}
-          ${button('Create account', 'signup')}
+          ${currentUser
+            ? button('Open your workspace', workspaceRoute())
+            : `${button('Sign in', 'signin', 'light')}${button('Create account', 'signup')}`}
         </div>
       </header>
 
@@ -152,7 +486,7 @@ function renderLanding() {
           </p>
 
           <div class="hero-actions">
-            ${button('Try the prototype', 'signin')}
+            ${currentUser ? button('Open your workspace', workspaceRoute()) : button('Try the prototype', 'signin')}
             ${button('View provider flow', 'providers', 'light')}
           </div>
 
@@ -230,36 +564,38 @@ function renderAuth(mode) {
     <div class="screen auth-layout">
       <section class="auth-left">
         ${brand()}
-        <form class="auth-form" onsubmit="return false;">
+        <form class="auth-form" data-auth-form="${signup ? 'signup' : 'signin'}">
           <div class="eyebrow">${signup ? 'Create your workspace' : 'Welcome back'}</div>
           <h1>${signup ? 'Create a CRiB account' : 'Sign in to CRiB'}</h1>
-          <p>${signup ? 'Create a prototype account to keep cloud connections associated with one user.' : 'Continue to your unified cloud workspace.'}</p>
+          <p>${signup ? 'Create an account to keep your cloud connections together in one place.' : 'Continue to your unified cloud workspace.'}</p>
 
           ${signup ? `
             <div class="field">
               <label>Username</label>
-              <input type="text" value="user" aria-label="Username">
+              <input type="text" name="name" autocomplete="name" aria-label="Username" required>
             </div>
           ` : ''}
 
           <div class="field">
             <label>Email</label>
-            <input type="email" value="user@example.com" aria-label="Email">
+            <input type="email" name="email" autocomplete="email" aria-label="Email" required>
           </div>
 
           <div class="field">
             <label>Password</label>
-            <input type="password" value="prototype123" aria-label="Password">
+            <input type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}" aria-label="Password" required>
           </div>
 
-          ${signup ? `<p class="field-hint">The username is used as a display name in this prototype.</p>` : `
+          ${signup ? `<p class="field-hint">The username is your display name. Your password needs a number and a symbol; CRiB tells you if it is too weak.</p>` : `
             <div class="form-meta">
               <span>Remember me</span>
               <span class="linkish">Forgot password?</span>
             </div>
           `}
 
-          <a class="btn btn-primary form-submit" href="#empty" data-route="empty">${signup ? 'Create account' : 'Sign in'}</a>
+          <button class="btn btn-primary form-submit" type="submit">${signup ? 'Create account' : 'Sign in'}</button>
+
+          <a class="btn btn-light form-submit google-button" href="/auth/google">Continue with Google</a>
 
           <div class="form-footer">
             ${signup
@@ -292,7 +628,7 @@ function renderEmptyDashboard() {
     <div class="card empty-state">
       <div class="empty-mark">+</div>
       <h2>No cloud storage connected yet.</h2>
-      <p>Connect a supported provider to start building your unified CRiB workspace. This version uses simulated provider data.</p>
+      <p>Connect Google Drive to start building your unified CRiB workspace. CRiB only gets permission to read your files.</p>
       ${button('Connect cloud storage', 'providers')}
     </div>
 
@@ -302,35 +638,40 @@ function renderEmptyDashboard() {
     </div>
   `;
 
-  return appShell('Dashboard', 'Welcome, User.', 'Connect your first cloud provider to start browsing files through CRiB.', body);
+  return appShell('Dashboard', `Welcome, ${esc(currentUser.name)}.`, 'Connect your first cloud provider to start browsing files through CRiB.', body);
 }
 
 function renderProviderSelection() {
-  const providerCard = (code, name, description, status, route = null) => `
+  const drive = currentUser.drive;
+  const providerCard = (code, name, description, status, action) => `
     <article class="card provider-card">
       <div class="provider-card-top">
         <div class="provider-icon">${code}</div>
-        ${tag(status, route ? 'violet' : '')}
+        ${status}
       </div>
       <h3>${name}</h3>
       <p>${description}</p>
-      ${route ? button('Connect provider', route) : `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`}
+      ${action}
     </article>
   `;
+
+  const driveCard = drive.connected
+    ? providerCard('GD', 'Google Drive', `Connected as ${esc(drive.accountEmail || 'your Google account')}. Browse your files or manage the connection.`, tag('Connected', 'success'), button('Manage connection', 'manage', 'light'))
+    : providerCard('GD', 'Google Drive', 'Connect your Google Drive account, then browse your folders and files through CRiB. CRiB can only read your files.', tag('Available', 'violet'), button('Connect provider', 'authorize'));
 
   const body = `
     <div class="prototype-context context-first">
       <strong>Add another cloud connection</strong>
-      <span>Connected providers are managed from one place. Google Drive is the only simulated connection in this prototype version.</span>
+      <span>Connected providers are managed from one place. Google Drive is the only provider available in this version.</span>
     </div>
 
     <div class="provider-grid">
-      ${providerCard('GD', 'Google Drive', 'Simulate connecting a Google Drive account, then browse the permitted folders and files through CRiB.', 'Prototype provider', 'authorize')}
-      ${providerCard('OD', 'OneDrive', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', 'Planned')}
-      ${providerCard('DB', 'Dropbox', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', 'Planned')}
+      ${driveCard}
+      ${providerCard('OD', 'OneDrive', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
+      ${providerCard('DB', 'Dropbox', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
     </div>
 
-    <div class="notice">Assessment 1 prototype: provider authorization and cloud data are simulated. No real provider account is connected.</div>
+    <div class="notice">CRiB asks Google for read-only access. It cannot change, delete or upload anything in your Drive.</div>
   `;
 
   return appShell('Connected providers', 'Add a cloud provider', 'Choose a supported storage provider to connect to the CRiB workspace.', body, button('Back to connections', 'manage', 'light'));
@@ -344,38 +685,38 @@ function renderAuthorize() {
           <div class="authz-title">
             <div class="provider-icon" style="width:58px;height:58px;border-radius:18px;">GD</div>
             <div>
-              <div class="eyebrow">Simulated authorization</div>
+              <div class="eyebrow">Authorization</div>
               <h2 style="margin:0;">Connect Google Drive</h2>
             </div>
           </div>
-          ${tag('Prototype', 'violet')}
+          ${tag('Read-only', 'violet')}
         </div>
 
-        <p style="margin-top:24px;">In a real implementation, CRiB would redirect the user to Google to approve access. This prototype only simulates that authorization step.</p>
+        <p style="margin-top:24px;">CRiB will send you to Google, where you approve the access. Google then sends you back here. CRiB never sees your Google password.</p>
 
         <div class="permission-list">
           <div class="card permission">
             <div class="check">✓</div>
             <div>
               <h4>Identify the connected Google account</h4>
-              <p>Lets CRiB show which provider account is connected to this workspace.</p>
+              <p>Lets CRiB show which Google account is connected to this workspace.</p>
             </div>
           </div>
 
           <div class="card permission">
             <div class="check">✓</div>
             <div>
-              <h4>Browse files and folders you allow</h4>
-              <p>Lets CRiB display the permitted resources in the unified file browser.</p>
+              <h4>Read your files and folders</h4>
+              <p>Lets CRiB display your Drive in the unified file browser. CRiB cannot change or delete anything.</p>
             </div>
           </div>
         </div>
 
-        <div class="notice">Prototype only — no real Google OAuth request is sent and no real cloud data is accessed.</div>
+        <div class="notice">You can disconnect at any time in CRiB, or at myaccount.google.com/permissions.</div>
 
         <div class="authz-actions">
           ${button('Cancel', 'providers', 'light')}
-          ${button('Continue', 'dashboard')}
+          <a class="btn btn-primary" href="/auth/drive/connect">Continue to Google</a>
         </div>
       </div>
     </div>
@@ -383,10 +724,21 @@ function renderAuthorize() {
 }
 
 function renderDashboard() {
+  const drive = currentUser.drive;
+  const busy = overview.status === 'idle' || overview.status === 'loading';
+
+  let list;
+  if (busy) list = loadingTable();
+  else if (overview.status === 'error') list = problemCard(overview.error, 'overview');
+  else if (!overview.items.length) list = `<div class="notice">Your Google Drive has no files at the top level yet.</div>`;
+  else list = fileTable(overview.items.slice(0, 5));
+
+  const count = busy || overview.status === 'error' ? '…' : `${overview.items.length}${overview.more ? '+' : ''}`;
+
   const body = `
     <div class="prototype-context context-first">
       <strong>CRiB workspace concept</strong>
-      <span>Google Drive is connected in this prototype. As more supported providers are added later, their permitted resources would be presented through the same CRiB browsing experience.</span>
+      <span>Google Drive is connected. As more supported providers are added later, their permitted resources would be presented through the same CRiB browsing experience.</span>
     </div>
 
     <div class="stats-grid">
@@ -397,8 +749,8 @@ function renderDashboard() {
       </div>
       <div class="card stat-card">
         <div class="stat-label">Visible resources</div>
-        <div class="stat-value">28</div>
-        <div class="stat-foot">Simulated prototype data</div>
+        <div class="stat-value">${count}</div>
+        <div class="stat-foot">At the top level of My Drive</div>
       </div>
       <div class="card stat-card">
         <div class="stat-label">Workspace view</div>
@@ -410,139 +762,99 @@ function renderDashboard() {
     <div class="provider-hero">
       <div class="provider-hero-content">
         <div class="eyebrow" style="color:#bfc0ff;">Connected storage</div>
-        <h2>Google Drive is ready.</h2>
-        <p>Browse the simulated files below using the same CRiB interface intended for other supported cloud providers.</p>
+        <h2>Google Drive is connected.</h2>
+        <p>Signed in to Google as ${esc(drive.accountEmail || 'your Google account')}. CRiB can read your files but cannot change or delete them.</p>
       </div>
     </div>
 
     <div class="section-head">
-      <h3>Recent files</h3>
+      <h3>Files in My Drive</h3>
       <a class="linkish" href="#files" data-route="files">Browse all files</a>
     </div>
 
-    ${fileTable([
-      ['COMP-2002 Brief.pdf', 'PDF', 'Google Drive', 'Today, 14:12', 'PDF', false, 'details'],
-      ['University', 'Folder', 'Google Drive', 'Yesterday', 'DIR', true, 'folder'],
-      ['Project Notes.docx', 'Document', 'Google Drive', '21 Oct', 'DOC', false, 'details'],
-    ])}
+    ${list}
   `;
 
   return appShell('Dashboard', 'Your CRiB workspace', 'Connected cloud resources are presented through one consistent interface.', body, button('Browse files', 'files'));
 }
 
-function fileTable(rows) {
-  return `
-    <div class="table">
-      <div class="table-row table-head">
-        <div>NAME</div><div>TYPE</div><div>PROVIDER</div><div>MODIFIED</div><div></div>
-      </div>
-      ${rows.map(([name, type, provider, modified, badge, folder, route]) => `
-        <a class="table-row" href="#${route}" data-route="${route}">
-          <div class="file-cell"><span class="file-badge ${folder ? 'folder' : ''}">${badge}</span><span>${name}</span></div>
-          <div class="muted">${type}</div>
-          <div class="muted">${provider}</div>
-          <div class="muted">${modified}</div>
-          <div class="row-action muted">•••</div>
-        </a>
-      `).join('')}
-    </div>
-  `;
-}
-
 function renderFiles() {
-  const body = `
-    <div class="prototype-context context-first">
-      <strong>Unified browser</strong>
-      <span>This prototype currently shows Google Drive data only. Additional supported providers would use this same normalized browsing layout.</span>
-    </div>
+  const busy = files.status === 'idle' || files.status === 'loading';
+  const folder = files.path[files.path.length - 1];
+  const searching = files.query !== '';
 
+  const crumbs = files.path
+    .map((part, index) => (index === files.path.length - 1 && !searching
+      ? tag(esc(part.name), 'violet')
+      : `<a class="tag" href="#files" data-crumb="${index}">${esc(part.name)}</a>`))
+    .join('');
+
+  let list;
+  if (busy) list = loadingTable();
+  else if (files.status === 'error') list = problemCard(files.error, 'files');
+  else if (!files.items.length) {
+    list = searching
+      ? `<div class="card empty-state" style="min-height:300px;">
+           <div class="empty-mark neutral-empty">0</div>
+           <h2>No matching resources.</h2>
+           <p>Nothing in your Drive matched “${esc(files.query)}”. Try another search term.</p>
+           <a class="btn btn-light" href="#files" data-clear-search>Clear search</a>
+         </div>`
+      : `<div class="notice">This folder is empty.</div>`;
+  } else {
+    list = fileTable(files.items) + (files.nextPageToken
+      ? `<div style="margin-top:16px;text-align:center;"><button class="btn btn-light" type="button" data-load-more ${files.loadingMore ? 'disabled' : ''}>${files.loadingMore ? 'Loading…' : 'Load more'}</button></div>`
+      : '');
+  }
+
+  const body = `
     <div class="toolbar">
-      ${tag('All types')}
-      ${tag('Modified date')}
       ${tag('Provider: Google Drive')}
+      ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : crumbs}
       <div class="toolbar-spacer"></div>
-      <input class="search-box" style="width:230px;" data-search-input value="assessment" aria-label="Search files">
+      ${!searching && files.path.length > 1 ? `<a class="btn btn-light" href="#files" data-crumb="${files.path.length - 2}">Up one level</a>` : ''}
     </div>
 
-    ${fileTable([
-      ['University', 'Folder', 'Google Drive', 'Today', 'DIR', true, 'folder'],
-      ['Documents', 'Folder', 'Google Drive', '20 Oct', 'DIR', true, 'folder'],
-      ['Photos', 'Folder', 'Google Drive', '19 Oct', 'DIR', true, 'folder'],
-      ['COMP-2002 Brief.pdf', 'PDF', 'Google Drive', 'Today', 'PDF', false, 'details'],
-      ['Project Notes.docx', 'Document', 'Google Drive', '21 Oct', 'DOC', false, 'details'],
-    ])}
+    ${list}
   `;
 
-  return appShell('Browse files', 'Browse files', 'View permitted files and folders through the CRiB interface.', body, button('Connected providers', 'manage', 'light'), 'Search files and folders');
-}
-
-function renderFolder() {
-  const body = `
-    <div class="toolbar">
-      ${tag('All types')}
-      ${tag('Modified date')}
-      ${tag('Google Drive')}
-      <div class="toolbar-spacer"></div>
-      ${tag('Inside University', 'violet')}
-    </div>
-
-    ${fileTable([
-      ['COMP-2002', 'Folder', 'Google Drive', 'Today', 'DIR', true, 'folder'],
-      ['Programming', 'Folder', 'Google Drive', '22 Oct', 'DIR', true, 'folder'],
-      ['Assessment 1.pdf', 'PDF', 'Google Drive', 'Today', 'PDF', false, 'details'],
-      ['Web Development Notes.docx', 'Document', 'Google Drive', '23 Oct', 'DOC', false, 'details'],
-      ['CRiB Pitch.pptx', 'Presentation', 'Google Drive', '22 Oct', 'PPT', false, 'details'],
-    ])}
-  `;
-
-  return appShell('Browse files', 'University', 'Google Drive · 5 prototype items', body, button('Back to files', 'files', 'light'), 'Search University');
-}
-
-function renderSearchResults() {
-  const body = `
-    <div class="toolbar">
-      ${tag('Query: assessment', 'violet')}
-      ${tag('Type: All')}
-      ${tag('Provider: Google Drive')}
-    </div>
-
-    ${fileTable([
-      ['Assessment 1.pdf', 'PDF', 'Google Drive', 'Today', 'PDF', false, 'details'],
-      ['Assessment Notes.docx', 'Document', 'Google Drive', '23 Oct', 'DOC', false, 'details'],
-      ['Assessment Criteria.pdf', 'PDF', 'Google Drive', '20 Oct', 'PDF', false, 'details'],
-      ['Assessment Demo.pptx', 'Presentation', 'Google Drive', '18 Oct', 'PPT', false, 'details'],
-    ])}
-  `;
-
-  return appShell('Browse files', 'Search results', '4 simulated results for “assessment”.', body, button('Clear search', 'files', 'light'), 'assessment');
+  const title = searching ? 'Search results' : files.path.length > 1 ? esc(folder.name) : 'Browse files';
+  const subtitle = searching ? `Google Drive · results for “${esc(files.query)}”` : 'Google Drive · view your files and folders through the CRiB interface.';
+  return appShell('Browse files', title, subtitle, body, button('Connected providers', 'manage', 'light'), 'Search files and folders', files.query);
 }
 
 function renderFileDetails() {
+  const item = files.selected;
+  const [typeName, badge] = typeInfo(item);
+  const link = safeUrl(item.openUrl);
+
   const detailRows = [
     ['Provider', 'Google Drive'],
-    ['Type', 'PDF'],
-    ['Modified', 'Today, 14:12'],
-    ['Size', '2.4 MB'],
-    ['Location', 'University'],
+    ['Type', typeName],
+    ['Modified', formatDate(item.modifiedAt)],
+    ['Size', formatSize(item.size)],
+    ['Location', files.selectedWhere],
   ];
 
   const body = `
     <div class="detail-layout">
       <div class="card preview-card">
-        <div class="preview-file-icon">PDF</div>
-        <h2>Assessment 1.pdf</h2>
-        <p>File content preview is outside this prototype scope. This screen demonstrates file information and available actions.</p>
+        <div class="preview-file-icon">${badge}</div>
+        <h2>${esc(item.name)}</h2>
+        <p>A preview is not part of this version. Open the file in Google Drive to see its content.</p>
       </div>
 
       <aside class="card detail-panel">
         <div class="detail-head"><h3>File details</h3>${tag('Available', 'success')}</div>
         <div class="detail-list">
-          ${detailRows.map(([key, value]) => `<div class="detail-row"><span>${key}</span><strong>${value}</strong></div>`).join('')}
+          ${detailRows.map(([key, value]) => `<div class="detail-row"><span>${key}</span><strong>${esc(value)}</strong></div>`).join('')}
         </div>
         <div class="detail-actions">
-          ${button('Open file', 'details')}
-          ${button('Simulate download', 'details', 'light')}
-          ${button('Back to folder', 'folder', 'light')}
+          ${link
+            ? `<a class="btn btn-primary" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open in Google Drive</a>`
+            : `<span class="btn btn-light btn-disabled" aria-disabled="true">No link available</span>`}
+          <span class="btn btn-light btn-disabled" aria-disabled="true">Download — coming soon</span>
+          ${button('Back to files', 'files', 'light')}
         </div>
       </aside>
     </div>
@@ -552,10 +864,45 @@ function renderFileDetails() {
 }
 
 function renderProviderManagement() {
+  const drive = currentUser.drive;
+  const expired = drive.status === 'expired';
+
+  const driveRow = drive.status === 'not_connected'
+    ? `<div class="card provider-row">
+         <div class="provider-icon">GD</div>
+         <div class="provider-row-copy">
+           <h3>Google Drive</h3>
+           <p>Not connected yet.</p>
+         </div>
+         ${tag('Not connected')}
+         ${button('Connect', 'authorize')}
+       </div>`
+    : `<div class="card provider-row">
+         <div class="provider-icon">GD</div>
+         <div class="provider-row-copy">
+           <h3>Google Drive</h3>
+           <p>${esc(drive.accountEmail || 'Google account')} · connected ${esc(formatDate(drive.connectedAt))}</p>
+         </div>
+         ${expired ? tag('Needs attention', 'danger') : tag('Connected', 'success')}
+         ${expired ? `<a class="btn btn-primary" href="/auth/drive/connect">Reconnect</a>` : button('Browse files', 'files', 'light')}
+       </div>`;
+
+  const disconnectCard = drive.status === 'not_connected' ? '' : `
+    <div class="section-head"><h3>Connection actions</h3></div>
+
+    <div class="card provider-row" style="border-color:#e9d1d4;">
+      <div class="provider-row-copy">
+        <h3>Disconnect Google Drive?</h3>
+        <p>CRiB forgets its access and asks Google to cancel it. Nothing is deleted from Google Drive.</p>
+      </div>
+      <button class="btn btn-danger" type="button" data-disconnect>Disconnect Google Drive</button>
+    </div>
+  `;
+
   const body = `
     <div class="prototype-context context-first">
       <strong>Manage cloud connections</strong>
-      <span>Add, review or disconnect supported cloud providers here. User profile information is separate from provider connections.</span>
+      <span>Add, review or disconnect supported cloud providers here. Your account is separate from provider connections.</span>
     </div>
 
     <div class="section-head">
@@ -563,27 +910,10 @@ function renderProviderManagement() {
       ${button('Add provider', 'providers', 'light')}
     </div>
 
-    <div class="card provider-row">
-      <div class="provider-icon">GD</div>
-      <div class="provider-row-copy">
-        <h3>Google Drive</h3>
-        <p>user@example.com · Simulated connection</p>
-      </div>
-      ${tag('Connected', 'success')}
-      ${button('Simulate connection error', 'error', 'light')}
-    </div>
+    ${driveRow}
+    ${disconnectCard}
 
-    <div class="section-head"><h3>Connection actions</h3></div>
-
-    <div class="card provider-row" style="border-color:#e9d1d4;">
-      <div class="provider-row-copy">
-        <h3>Disconnect Google Drive?</h3>
-        <p>This removes the simulated CRiB connection state. It does not delete anything from Google Drive.</p>
-      </div>
-      ${button('Disconnect Google Drive', 'empty', 'danger')}
-    </div>
-
-    <div class="notice">Future versions may support multiple active providers at the same time. This Assessment 1 prototype demonstrates one simulated provider end-to-end.</div>
+    <div class="notice">Future versions may support multiple active providers at the same time.</div>
   `;
 
   return appShell('Connected providers', 'Connected providers', 'Add, review and disconnect cloud-storage connections from one place.', body);
@@ -598,50 +928,74 @@ function renderConnectionError() {
         <h2 style="margin:14px 0 0;">Google Drive connection needs to be restored</h2>
         <p class="muted" style="line-height:1.6;">CRiB cannot access your Google Drive right now. Your files are still in Google Drive. Reconnect your account to restore access in CRiB.</p>
         <div class="hero-actions" style="margin-top:20px;">
-          ${button('Reconnect Google Drive', 'authorize')}
+          <a class="btn btn-primary" href="/auth/drive/connect">Reconnect Google Drive</a>
           ${button('Back to connected providers', 'manage', 'light')}
         </div>
       </div>
     </div>
   `;
 
-  return appShell('Connected providers', 'Google Drive needs attention', 'This prototype demonstrates how CRiB handles an expired provider connection.', body);
+  return appShell('Connected providers', 'Google Drive needs attention', 'Your Google Drive connection has ended or was removed.', body);
 }
 
-function renderLoading() {
-  const skeleton = Array.from({ length: 6 }, () => `
-    <div class="loading-row">
-      <div class="loading-line"></div><div class="loading-line"></div><div class="loading-line"></div><div class="loading-line"></div>
-    </div>
-  `).join('');
+async function submitAuthForm(event, mode) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const values = Object.fromEntries(new FormData(form));
 
-  const body = `
-    <div class="prototype-context context-first">
-      <strong>Loading provider resources</strong>
-      <span>CRiB is simulating the step where permitted provider data would be normalized for the file browser.</span>
-    </div>
-
-    <div class="table">
-      <div class="table-row table-head"><div>NAME</div><div>TYPE</div><div>PROVIDER</div><div>MODIFIED</div><div></div></div>
-      ${skeleton}
-    </div>
-  `;
-
-  return appShell('Browse files', 'Loading resources', 'Fetching the latest permitted files from the connected provider…', body);
+  form.querySelector('.form-error')?.remove();
+  submit.disabled = true;
+  try {
+    const result = await api(mode === 'signup' ? '/auth/register' : '/auth/login', { method: 'POST', body: values });
+    currentUser = result.user;
+    resetDriveData();
+    navigate(workspaceRoute());
+  } catch (error) {
+    form.insertAdjacentHTML('afterbegin', `<p class="form-error" role="alert">${esc(error.message)}</p>`);
+    submit.disabled = false;
+  }
 }
 
-function renderNoResults() {
-  const body = `
-    <div class="card empty-state" style="min-height:400px;">
-      <div class="empty-mark neutral-empty">0</div>
-      <h2>No matching resources.</h2>
-      <p>Try another search term or remove the active filters.</p>
-      ${button('Clear search', 'files', 'light')}
-    </div>
-  `;
+async function logout() {
+  try {
+    await api('/auth/logout', { method: 'POST' });
+  } catch {}
+  currentUser = null;
+  resetDriveData();
+  navigate('landing');
+}
 
-  return appShell('Browse files', 'No results', 'Nothing matched “network-diagram-final-final”.', body, '', 'network-diagram-final-final');
+const notices = {
+  signed_in: 'You are signed in with Google.',
+  google_denied: 'Google sign-in was cancelled.',
+  google_failed: 'Google sign-in failed. Please try again.',
+  google_email_unverified: 'Google says your email address is not verified, so we cannot sign you in with it.',
+  session_expired: 'Your sign-in attempt expired. Please try again.',
+  drive_connected: 'Google Drive is now connected.',
+  drive_denied: 'Connecting Google Drive was cancelled.',
+  drive_scope_missing: 'Please allow access to your Drive files to connect it.',
+  drive_failed: 'Connecting Google Drive failed. Please try again.',
+};
+
+function handleNotice() {
+  const code = new URLSearchParams(window.location.search).get('notice');
+  if (!code) return;
+  let route = currentRoute();
+  if (currentUser && (code === 'signed_in' || code === 'drive_connected')) route = workspaceRoute();
+  history.replaceState(null, '', `${window.location.pathname}#${route}`);
+  pendingNotice = notices[code] || null;
+}
+
+async function start() {
+  try {
+    currentUser = (await api('/auth/me')).user;
+  } catch {
+    currentUser = null;
+  }
+  handleNotice();
+  render();
 }
 
 window.addEventListener('hashchange', render);
-window.addEventListener('DOMContentLoaded', render);
+window.addEventListener('DOMContentLoaded', start);

@@ -226,3 +226,11 @@
     min-height: auto;
   }
 }
+
+.auth-form > .form-error { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #f4d5d8; border-radius: 12px; background: var(--danger-soft); color: #92323c; font-size: 12px; font-weight: 700; }
+.auth-form > .form-divider { margin: 18px 0; text-align: center; color: var(--muted); font-size: 12px; }
+.profile + .btn { margin-top: 14px; }
+.btn[disabled] { opacity: 0.6; cursor: default; }
+.profile-avatar { flex: 0 0 38px; }
+.profile-copy { min-width: 0; overflow-wrap: anywhere; }
+.google-button { margin-top: 12px; }
