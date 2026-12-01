@@ -65,9 +65,11 @@ def journey(browser, width):
     page.get_by_role("button", name="Up one level").click()
     page.get_by_label("Search files and folders").fill("notes")
     page.get_by_role("button", name="Search", exact=True).click()
-    page.get_by_label("Type", exact=True).select_option("folder")
+    page.locator("[data-choice-menu=kind] summary").click()
+    page.get_by_role("button", name="Folders", exact=True).click()
     expect(page.get_by_role("heading", name="No matching resources.")).to_be_visible()
-    page.get_by_label("Type", exact=True).select_option("file")
+    page.locator("[data-choice-menu=kind] summary").click()
+    page.get_by_role("button", name="Files", exact=True).click()
     page.get_by_role("link", name="<team> notes.txt", exact=False).click()
     expect(page.get_by_role("heading", name="<team> notes.txt")).to_be_visible()
     page.reload()
@@ -79,7 +81,7 @@ def journey(browser, width):
     assert Path(downloaded.value.path()).read_bytes() == b"A synthetic CRiB text file.\n"
     page.get_by_role("link", name="Back to files", exact=True).click()
     expect(page.get_by_role("heading", name="Search results")).to_be_visible()
-    page.get_by_role("link", name="0.1.0-alpha.3").click()
+    page.get_by_role("link", name="0.1.0-alpha.4").click()
     expect(page.get_by_role("heading", name="Changelog")).to_be_visible()
     page.get_by_role("link", name="Back to CRiB").click()
     if width <= 900:

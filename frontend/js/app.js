@@ -9,7 +9,7 @@ let currentUser = null;
 let pendingNotice = null;
 let shownNotice = null;
 
-const RELEASE = '0.1.0-alpha.3';
+const RELEASE = '0.1.0-alpha.4';
 let labels = {};
 let buildCommit = null;
 const notifications = document.querySelector('#notifications');
@@ -141,6 +141,7 @@ async function loadFiles({ append = false } = {}) {
   files.status = append ? files.status : 'loading';
   files.loadingMore = append;
   files.error = null;
+  files.pageError = null;
 
   const params = new URLSearchParams();
   if (files.query) params.set('q', files.query);
@@ -151,13 +152,18 @@ async function loadFiles({ append = false } = {}) {
   try {
     const data = await api(`/auth/drive/files?${params}`);
     if (request !== files.request) return;
-    files.items = append ? files.items.concat(data.items) : data.items;
+    files.items = append ? [...new Map([...files.items, ...data.items].map(item => [item.id,item])).values()] : data.items;
     files.nextPageToken = data.nextPageToken;
     files.status = 'ready';
   } catch (error) {
     if (request !== files.request || !currentUser) return;
-    files.status = 'error';
-    files.error = error.message;
+    if (append) {
+      files.pageError = error.message;
+      files.restartPage = ['PAGE_EXPIRED','INVALID_PAGE'].includes(error.code);
+    } else {
+      files.status = 'error';
+      files.error = error.message;
+    }
     await handleDriveProblem(error);
   }
   files.loadingMore = false;
@@ -168,20 +174,20 @@ function renderDriveResult() {
   const selector = '[data-search-form] input';
   const search = document.querySelector(selector);
   const searchFocused = document.activeElement === search;
-  const filterFocused = document.activeElement?.matches('[data-kind]');
+  const choiceFocus = document.activeElement?.closest('[data-choice-menu]')?.dataset.choiceMenu;
   render();
   const replacement = document.querySelector(selector);
   if (search && replacement) {
     replacement.value = search.value;
     if (searchFocused) replacement.focus();
   }
-  if (filterFocused) document.querySelector('[data-kind]')?.focus();
+  if (choiceFocus) document.querySelector(`[data-choice-menu="${choiceFocus}"] summary`)?.focus();
 }
 
 let restoredLocation = '';
 let locationRevision = 0;
 let lastFileStep = 0;
-const filterKeys = ['kind', 'mime', 'after', 'before', 'sort'];
+const filterKeys = ['kind', 'mime', 'after', 'before', 'sort', 'placement'];
 
 function fileLocation(itemId = '') {
   const params = new URLSearchParams();
@@ -276,7 +282,7 @@ async function syncLocation() {
   files.query = (params.get('q') || '').slice(0,100);
   for (const key of filterKeys) files[key] = params.get(key) || '';
   files.request++;
-  files.items = []; files.nextPageToken = null; files.loadingMore = false; files.status = 'idle';
+  files.pageError = null; files.items = []; files.nextPageToken = null; files.loadingMore = false; files.status = 'idle';
   const id = params.get('item');
   if (currentRoute() === 'details' && !id) { history.replaceState(null,'',fileLocation()); return syncLocation(); }
   if (id && files.selected?.id !== id) {
@@ -478,10 +484,24 @@ async function downloadFile(event, item = files.selected) {
 }
 
 function bindActions() {
+  document.querySelector('[data-restart-listing]')?.addEventListener('click', () => browse(files.path, files.query));
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => {
     gridView = button.dataset.view === 'grid';
     render();
     document.querySelector('[data-view][aria-pressed=true]').focus();
+  });
+  document.querySelectorAll('[data-choice]').forEach(option => option.onclick = () => {
+    const {choice,value} = option.dataset;
+    if (choice === 'criterion') setSort(value,direction());
+    else if (choice === 'direction') setSort(criterion(),value);
+    else files[choice] = value;
+    browse(files.path, files.query);
+    document.querySelector(`[data-choice-menu="${choice}"] summary`)?.focus();
+  });
+  document.querySelectorAll('[data-sort-heading]').forEach(button => button.onclick = () => {
+    const by = button.dataset.sortHeading;
+    setSort(by, by === criterion() && direction() === 'asc' ? 'desc' : 'asc');
+    browse(files.path,files.query);
   });
   document.querySelectorAll('[data-filter]').forEach(field => field.onchange = () => {
     files[field.dataset.filter] = field.value;
@@ -639,10 +659,23 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
 }
 
 let gridView = false;
+function criterion() { return ['newest','oldest'].includes(files.sort) ? 'date' : 'name'; }
+function direction() { return ['newest','descending'].includes(files.sort) ? 'desc' : 'asc'; }
+function setSort(by, order) {
+  files.sort = by === 'date' ? (order === 'desc' ? 'newest' : 'oldest') : (order === 'desc' ? 'descending' : 'name');
+  files.placement ||= 'first';
+}
+function sortHeading(label, by) {
+  if (currentRoute() !== 'files') return label;
+  const current = criterion() === by;
+  const order = direction() === 'asc' ? 'ascending' : 'descending';
+  return `<button data-sort-heading="${by}" aria-label="Sort by ${label}${current ? ', '+order : ''}">${label}${current ? icon(direction() === 'asc' ? 'arrow-up' : 'arrow-down') : ''}</button>`;
+}
+
 function fileTable(items) {
   return `
     <div class="table ${gridView && currentRoute() === 'files' ? 'grid-view' : ''}">
-      <div class="table-row table-head"><div>Name</div><div>Type</div><div class="row-date">Modified</div><div class="row-size">Size</div><div>Actions</div></div>
+      <div class="table-row table-head"><div>${sortHeading('Name','name')}</div><div>Type</div><div class="row-date">${sortHeading('Modified','date')}</div><div class="row-size">Size</div><div>Actions</div></div>
       ${items.map(item => resourceRow(item,typeInfo(item)[0],formatDate(item.modifiedAt),formatSize(item.size))).join('')}
     </div>
   `;
@@ -689,15 +722,9 @@ function renderChangelog() {
       <header class="landing-nav">${brand()}${button('Back to CRiB', currentUser ? workspaceRoute() : 'landing', 'light')}</header>
       <main class="content">
         <h1>Changelog</h1>
-        <section class="card release-card">
-          <h2>${RELEASE}</h2>
-          <p>1 December 2026 · Build ${esc(buildCommit || 'unavailable')}</p>
-          <ul>
-            <li>Desktop file lists scroll while search, profile and footer stay in view.</li>
-            <li>Folders appear first by default. File rows show sizes and offer separate actions in list and grid views.</li>
-            <li>Improved dark-mode contrast, provider identification, settings and public pages.</li>
-          </ul>
-        </section>
+        ${releaseHistory.map(([version,date,notes]) => `<section class="card release-card">
+          <h2>${esc(version)}</h2><p>${esc(date)}${version === RELEASE ? ' · Build '+esc(buildCommit || 'unavailable') : ''}</p>
+          <ul>${notes.map(note=>'<li>'+esc(note)+'</li>').join('')}</ul></section>`).join('')}
       </main>
     </div>`;
 }
@@ -706,16 +733,9 @@ function quotaLabel(value) {
   return value == null ? labels.quotaUnknown || 'Unavailable' : formatSize(value);
 }
 
-const information = {
-  privacy: ['Privacy Policy', 'Draft for team review',
-    '<p>CRiB stores account identity, password hashes where applicable, Google subject identifiers, session records and connection details in PostgreSQL on Neon. Refresh tokens are encrypted on the server. An essential cookie identifies your CRiB session. Appearance choices are saved on this device.</p><p>Render serves the application. Google provides identity and read-only Drive access. Listings, searches and downloads are processed temporarily. Your browser history can contain search terms and resource identifiers from file navigation. CRiB creates no persistent cloud file or metadata archive. Infrastructure providers may operate request logs.</p><p>Disconnect storage in Cloud connections to remove the local grant and request revocation at Google. Signing out ends the CRiB session. Review permissions in your Google Account if revocation is unconfirmed.</p>'],
-  terms: ['Terms of Service', 'Draft for team review',
-    '<p>This educational alpha supports test accounts and files you have permission to access. Google controls resource permissions and availability. Downloads of eligible binary files are limited to 20 MiB.</p><p>Use a dedicated account for evaluation. Service availability and uninterrupted access are not guaranteed. Contact the team through Help &amp; feedback.</p>'],
-  help: ['Help & feedback', '',
-    '<p>Connect Google Drive in Cloud connections, then open My files to browse or search. If authorization expires, reconnect from Cloud connections.</p><p>Report a reproducible issue using synthetic examples. GitHub issues are public. Keep personal files, account identifiers and credentials out of reports.</p><a class="btn btn-primary" href="https://github.com/CRiB-Cloud-Resource-Integration-Bridge/CRiB-Web-App/issues/new" target="_blank" rel="noopener noreferrer">Open a feedback issue</a>']
-};
 function infoPage(key) {
-  const [title, subtitle, copy] = information[key];
+  const [title, subtitle] = information[key];
+  const copy = informationContent(key);
   if (currentUser) return appShell('', title, subtitle, `<article class="reading">${copy}</article>`);
   return `<div class="screen"><header class="landing-nav">${brand()}${button('Sign in','signin','light')}</header>
     <main class="reading"><h1>${title}</h1><p>${subtitle}</p>${copy}</main></div>`;
@@ -739,18 +759,18 @@ function renderLanding() {
           ${tag('Cloud Resource Integration Bridge', 'violet')}
           <h1>Your cloud files.<br><span class="accent-word">One interface.</span></h1>
 
-          <p class="hero-lead">Browse, search and download files from your Google Drive in one read-only workspace.</p>
+          <p class="hero-lead">Connect, browse and access your cloud storage through a unified workspace.</p>
           <div class="hero-actions">${currentUser ? button('Open your workspace',workspaceRoute()) : button('Get started','signup')}</div>
         </div>
         <div class="purpose-panel">
-          <div class="purpose-panel-head"><h2>Supported storage</h2>${tag('Read-only','success')}</div>
+          <div class="purpose-panel-head"><h2>Cloud providers</h2></div>
           ${providerOverview(currentUser?.drive.status || 'not_connected')}
         </div>
       </section>
       <section class="about-crib" aria-labelledby="about-title">
-        <div><h2 id="about-title">About CRiB</h2><p>CRiB connects your workspace to the files you already keep in Google Drive.</p></div>
-        <div>${icon('cloud')}<h3>Connect your storage</h3><p>Sign in to CRiB, then choose the Google account that holds your files. You can disconnect it at any time.</p></div>
-        <div>${icon('folder')}<h3>Work with the original</h3><p>Open folders, search by name or download an eligible file. Your Drive stays read-only, and CRiB keeps no separate file library or search history.</p></div>
+        <div><h2 id="about-title">About CRiB</h2><p>CRiB, the Cloud Resource Integration Bridge, brings cloud-storage services together in one interface.</p></div>
+        <div>${icon('cloud')}<h3>Connect your storage</h3><p>Authorize supported cloud-storage accounts and manage your connections in one place.</p></div>
+        <div>${icon('folder')}<h3>Your files stay yours</h3><p>Access resources from their original cloud providers. CRiB keeps no separate file library.</p></div>
       </section>
     </div>
   `;
@@ -804,10 +824,10 @@ function renderAuth(mode) {
         <div class="auth-orb lime"></div>
         <div class="auth-content">
           ${tag('CRiB')}
-          <h2>${signup ? 'Set up one<br>cloud workspace.' : 'Less switching.<br>More finding.'}</h2>
-          <p>Connect a Google Drive account after signing in. Your files stay in Drive.</p>
+          <h2>${'Less switching.<br>More finding.'}</h2>
+          <p>Bring your cloud storage together in one workspace.</p>
           <div class="feature-list">
-            <div class="feature-row"><span>Connect</span><strong>Google Drive</strong></div>
+            <div class="feature-row"><span>Connect</span><strong>Cloud storage accounts</strong></div>
             <div class="feature-row"><span>Browse</span><strong>Folders and files</strong></div>
             <div class="feature-row"><span>Manage</span><strong>Connections in one place</strong></div>
           </div>
@@ -946,37 +966,36 @@ function renderFiles() {
       : `<div class="notice">This folder is empty.</div>`;
   } else {
     list = fileTable(files.items) + (files.nextPageToken
-      ? `<div class="load-more"><button class="btn btn-light" type="button" data-load-more ${files.loadingMore ? 'disabled' : ''}>${files.loadingMore ? 'Loading…' : 'Load more'}</button></div>`
+      ? `<div class="load-more"><button class="btn btn-light" type="button" data-load-more ${files.loadingMore || (files.pageError && files.restartPage) ? 'disabled' : ''}>${files.loadingMore ? 'Loading…' : 'Load more'}</button></div>`
       : '');
   }
 
   const body = `
     ${locationToolbar()}
-    <div class="toolbar">
+    <div class="toolbar file-toolbar">
       <div class="file-filters">
-      <label for="resource-kind">Type</label>
-      <select class="search-box" id="resource-kind" data-kind>
-        ${[['', 'All resources'], ['file', 'Files'], ['folder', 'Folders']].map(([value, name]) =>
-          `<option value="${value}" ${files.kind === value ? 'selected' : ''}>${name}</option>`).join('')}
-      </select>
-
-      <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
-      <details class="advanced" ${files.before || files.mime ? 'open' : ''}><summary>${esc(labels.advanced || 'Advanced filters')}</summary>
+      ${choiceMenu('Type','kind',files.kind,[['','All resources'],['file','Files'],['folder','Folders']])}
+      <details class="action-menu choice-menu advanced"><summary class="btn btn-light">Advanced filters</summary><div class="menu-panel filter-panel">
         ${filterSelect('mime','File format',[['','Any format'],['application/pdf','PDF'],['text/plain','Plain text'],['application/vnd.google-apps.document','Google Doc']])}
+        <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
         <label>Through (UTC) <input type="date" data-filter="before" value="${esc(files.before || '')}"></label>
-      </details>
+      </div></details>
       ${filterKeys.some(key => files[key]) ? '<button class="btn btn-light" data-reset-filters>Reset filters</button>' : ''}
       ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : ''}
       </div><div class="file-order">
-        ${filterSelect('sort','Sort',[['','Folders first'],['name','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+        ${choiceMenu('Sort by','criterion',criterion(),[['name','Name'],['date','Date modified']])}
+        ${choiceMenu('Direction','direction',direction(),[['asc','Ascending'],['desc','Descending']])}
+        ${choiceMenu('Folder placement','placement',files.placement || 'first',[['first','Folders first'],['mixed','Mixed with files']])}
         <div class="view-switch" role="group" aria-label="File view">
-          <button data-view="list" aria-label="List view" aria-pressed="${!gridView}">List</button>
-          <button data-view="grid" aria-label="Grid view" aria-pressed="${gridView}">Grid</button>
+          <button data-view="list" aria-label="List view" aria-pressed="${!gridView}">${icon('list')}<span>List</span></button>
+          <button data-view="grid" aria-label="Grid view" aria-pressed="${gridView}">${icon('layout-grid')}<span>Grid</span></button>
         </div></div>
 
     </div>
 
     ${list}
+    ${files.pageError ? `<div class="notice" role="status">${esc(files.pageError)}
+      ${files.restartPage ? '<button class="btn btn-light" data-restart-listing>Restart listing</button>' : ''}</div>` : ''}
   `;
 
   const title = searching ? 'Search results' : files.path.length > 1 ? esc(folder.name) : 'My files';

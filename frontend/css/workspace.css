@@ -147,7 +147,6 @@ select { padding:8px; border-radius:8px; border:1px solid var(--border); backgro
 .auth-right { background:var(--ink-panel); color:var(--on-ink); padding:clamp(28px,6vw,90px); display:grid; align-items:center; }
 .auth-content p { color:var(--on-ink-muted); }
 .auth-orb { pointer-events:none; }
-.auth-right .auth-orb { opacity:.28; }
 .auth-right .feature-row { border-color:#686676; }
 [data-theme=dark] .authz-wrap { background:var(--primary-soft); }
 [data-theme=dark] :is(.empty-mark,.check) { color:#26310a; }
@@ -241,3 +240,23 @@ select:hover { border-color:var(--primary); }
 @media(forced-colors:active) {
   .toolbar select, select[data-pref], #review select { appearance:auto; }
 }
+[data-theme] .file-toolbar { background:transparent; border:0; padding:0; margin-bottom:1rem; }
+.file-toolbar .file-filters { flex-basis:auto; }
+.choice-menu summary { border-radius:999px; min-height:38px; padding:7px 12px; }
+.choice-menu .menu-panel button { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.choice-menu .menu-panel button[aria-pressed=true] { color:var(--active-ink); background:var(--primary-soft); }
+.file-filters .menu-panel { left:0; right:auto; }
+.filter-panel { padding:12px; }
+.filter-panel label { display:grid; gap:4px; margin-block:8px; }
+.table-head button { border:0; padding:2px; background:transparent; color:inherit; font:inherit; }
+.table-head .ui-icon { width:14px; height:14px; margin-inline-start:5px; }
+.view-switch .ui-icon { width:17px; height:17px; }
+[data-style=standard] .view-switch span:not(.ui-icon),[data-style=minimal] .view-switch .ui-icon { display:none; }
+.icon-list { --glyph:url("/icons/list.svg"); }
+.icon-layout-grid { --glyph:url("/icons/layout-grid.svg"); }
+.icon-check { --glyph:url("/icons/check.svg"); }
+.icon-arrow-down { --glyph:url("/icons/arrow-down.svg"); }
+.icon-chevron-down { --glyph:url("/icons/chevron-down.svg"); }
+.release-card + .release-card { margin-top:1rem; }
+.reading section { margin-block:1.75rem; }
+.reading section h2 { font-size:1.15rem; }

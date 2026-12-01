@@ -54,8 +54,33 @@ test('PostgreSQL sessions, Google sign-in and Drive stay scoped to the current a
     await bob('/auth/drive/files', 409);
     await bob('/auth/drive/files/fixture-file-123/download', 409);
 
+    for (const count of [49,50,51,100,101,311]) {
+        for (const sort of ['', '&sort=descending&placement=first', '&sort=name&placement=mixed&kind=file']) {
+            const path = '/auth/drive/files?folderId=fixture-size-' + count + sort;
+            const resources = [];
+            let cursor;
+            do {
+                const page = await (await alice(path + (cursor ? '&pageToken=' + encodeURIComponent(cursor) : ''),200)).json();
+                resources.push(...page.items);
+                cursor = page.nextPageToken;
+                if (resources.length > count) assert.fail('Continuation repeated resources');
+            } while (cursor);
+            const indexes = Array.from({length:count},(_,i)=>i);
+            const folders = indexes.filter(i=>i%3===0);
+            const files = indexes.filter(i=>i%3!==0);
+            const expected = sort.includes('mixed') ? files : sort.includes('descending') ? folders.reverse().concat(files.reverse()) : folders.concat(files);
+            assert.deepEqual(resources.map(item=>Number(item.name)),expected);
+        }
+    }
+    const expiredPath = '/auth/drive/files?folderId=fixture-expired-101&placement=mixed';
+    const initial = await (await alice(expiredPath,200)).json();
+    const expiredPage = await (await alice(expiredPath + '&pageToken=' + encodeURIComponent(initial.nextPageToken),409)).json();
+    assert.equal(expiredPage.error.code,'PAGE_EXPIRED');
+    assert.deepEqual(await (await alice(expiredPath,200)).json(),initial);
     const grouped = await (await alice('/auth/drive/files?folderId=fixture-many-123',200)).json();
     assert.deepEqual(grouped.items.map(i => i.name), ['East','North','South']);
+    await alice('/auth/drive/files?folderId=fixture-other-123&pageToken=' + encodeURIComponent(grouped.nextPageToken),400);
+    await alice('/auth/drive/files?folderId=fixture-many-123&pageToken=' + encodeURIComponent(grouped.nextPageToken) + 'x',400);
     const tail = await (await alice('/auth/drive/files?folderId=fixture-many-123&pageToken=' + grouped.nextPageToken,200)).json();
     assert.deepEqual(tail.items.map(i => i.name), ['West','A']);
     assert.equal(tail.nextPageToken, null);

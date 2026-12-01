@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.4 · 1 December 2026 (candidate)
+
+- Fixed continuation handling for large Drive listings and added a restart action for expired cursors.
+- Added separate sort criteria, direction and folder placement, with themed file controls.
+- Refreshed product copy and accent colours. Expanded help, draft policies and release history.
+- Google Drive remains the available provider. Authorization is read-only and downloads retain the 20 MiB safety ceiling.
+
 ## 0.1.0-alpha.3 · 1 December 2026
 
 - Kept desktop navigation, profile, search and footer visible while the content pane scrolls. Restored dark registration contrast.
