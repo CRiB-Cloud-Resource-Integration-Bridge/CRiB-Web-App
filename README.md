@@ -1,6 +1,6 @@
 # CRiB Web App
 
-Cloud Resource Integration Bridge for COMP-2002. Release candidate **0.1.0-alpha.3** runs on Node.js, Express and PostgreSQL. The responsive workspace has standard and minimal layouts, light and dark themes, and a system appearance setting.
+Cloud Resource Integration Bridge for COMP-2002. Release candidate **0.1.0-alpha.4** runs on Node.js, Express and PostgreSQL. The responsive workspace has standard and minimal layouts, light and dark themes, and a system appearance setting.
 
 - `backend/` serves the workspace and API. PostgreSQL holds CRiB accounts, sessions and encrypted Drive authorization.
 - `frontend/` contains the working workspace, including the release identifier and changelog.

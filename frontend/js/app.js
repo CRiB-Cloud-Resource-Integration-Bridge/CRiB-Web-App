@@ -9,7 +9,7 @@ let currentUser = null;
 let pendingNotice = null;
 let shownNotice = null;
 
-const RELEASE = '0.1.0-alpha.3';
+const RELEASE = '0.1.0-alpha.4';
 let labels = {};
 let buildCommit = null;
 const notifications = document.querySelector('#notifications');
@@ -722,15 +722,9 @@ function renderChangelog() {
       <header class="landing-nav">${brand()}${button('Back to CRiB', currentUser ? workspaceRoute() : 'landing', 'light')}</header>
       <main class="content">
         <h1>Changelog</h1>
-        <section class="card release-card">
-          <h2>${RELEASE}</h2>
-          <p>1 December 2026 · Build ${esc(buildCommit || 'unavailable')}</p>
-          <ul>
-            <li>Desktop file lists scroll while search, profile and footer stay in view.</li>
-            <li>Folders appear first by default. File rows show sizes and offer separate actions in list and grid views.</li>
-            <li>Improved dark-mode contrast, provider identification, settings and public pages.</li>
-          </ul>
-        </section>
+        ${releaseHistory.map(([version,date,notes]) => `<section class="card release-card">
+          <h2>${esc(version)}</h2><p>${esc(date)}${version === RELEASE ? ' · Build '+esc(buildCommit || 'unavailable') : ''}</p>
+          <ul>${notes.map(note=>'<li>'+esc(note)+'</li>').join('')}</ul></section>`).join('')}
       </main>
     </div>`;
 }
@@ -739,16 +733,9 @@ function quotaLabel(value) {
   return value == null ? labels.quotaUnknown || 'Unavailable' : formatSize(value);
 }
 
-const information = {
-  privacy: ['Privacy Policy', 'Draft for team review',
-    '<p>CRiB stores account identity, password hashes where applicable, Google subject identifiers, session records and connection details in PostgreSQL on Neon. Refresh tokens are encrypted on the server. An essential cookie identifies your CRiB session. Appearance choices are saved on this device.</p><p>Render serves the application. Google provides identity and read-only Drive access. Listings, searches and downloads are processed temporarily. Your browser history can contain search terms and resource identifiers from file navigation. CRiB creates no persistent cloud file or metadata archive. Infrastructure providers may operate request logs.</p><p>Disconnect storage in Cloud connections to remove the local grant and request revocation at Google. Signing out ends the CRiB session. Review permissions in your Google Account if revocation is unconfirmed.</p>'],
-  terms: ['Terms of Service', 'Draft for team review',
-    '<p>This educational alpha supports test accounts and files you have permission to access. Google controls resource permissions and availability. Downloads of eligible binary files are limited to 20 MiB.</p><p>Use a dedicated account for evaluation. Service availability and uninterrupted access are not guaranteed. Contact the team through Help &amp; feedback.</p>'],
-  help: ['Help & feedback', '',
-    '<p>Connect Google Drive in Cloud connections, then open My files to browse or search. If authorization expires, reconnect from Cloud connections.</p><p>Report a reproducible issue using synthetic examples. GitHub issues are public. Keep personal files, account identifiers and credentials out of reports.</p><a class="btn btn-primary" href="https://github.com/CRiB-Cloud-Resource-Integration-Bridge/CRiB-Web-App/issues/new" target="_blank" rel="noopener noreferrer">Open a feedback issue</a>']
-};
 function infoPage(key) {
-  const [title, subtitle, copy] = information[key];
+  const [title, subtitle] = information[key];
+  const copy = informationContent(key);
   if (currentUser) return appShell('', title, subtitle, `<article class="reading">${copy}</article>`);
   return `<div class="screen"><header class="landing-nav">${brand()}${button('Sign in','signin','light')}</header>
     <main class="reading"><h1>${title}</h1><p>${subtitle}</p>${copy}</main></div>`;
@@ -772,18 +759,18 @@ function renderLanding() {
           ${tag('Cloud Resource Integration Bridge', 'violet')}
           <h1>Your cloud files.<br><span class="accent-word">One interface.</span></h1>
 
-          <p class="hero-lead">Browse, search and download files from your Google Drive in one read-only workspace.</p>
+          <p class="hero-lead">Connect, browse and access your cloud storage through a unified workspace.</p>
           <div class="hero-actions">${currentUser ? button('Open your workspace',workspaceRoute()) : button('Get started','signup')}</div>
         </div>
         <div class="purpose-panel">
-          <div class="purpose-panel-head"><h2>Supported storage</h2>${tag('Read-only','success')}</div>
+          <div class="purpose-panel-head"><h2>Cloud providers</h2></div>
           ${providerOverview(currentUser?.drive.status || 'not_connected')}
         </div>
       </section>
       <section class="about-crib" aria-labelledby="about-title">
-        <div><h2 id="about-title">About CRiB</h2><p>CRiB connects your workspace to the files you already keep in Google Drive.</p></div>
-        <div>${icon('cloud')}<h3>Connect your storage</h3><p>Sign in to CRiB, then choose the Google account that holds your files. You can disconnect it at any time.</p></div>
-        <div>${icon('folder')}<h3>Work with the original</h3><p>Open folders, search by name or download an eligible file. Your Drive stays read-only, and CRiB keeps no separate file library or search history.</p></div>
+        <div><h2 id="about-title">About CRiB</h2><p>CRiB, the Cloud Resource Integration Bridge, brings cloud-storage services together in one interface.</p></div>
+        <div>${icon('cloud')}<h3>Connect your storage</h3><p>Authorize supported cloud-storage accounts and manage your connections in one place.</p></div>
+        <div>${icon('folder')}<h3>Your files stay yours</h3><p>Access resources from their original cloud providers. CRiB keeps no separate file library.</p></div>
       </section>
     </div>
   `;
@@ -837,10 +824,10 @@ function renderAuth(mode) {
         <div class="auth-orb lime"></div>
         <div class="auth-content">
           ${tag('CRiB')}
-          <h2>${signup ? 'Set up one<br>cloud workspace.' : 'Less switching.<br>More finding.'}</h2>
-          <p>Connect a Google Drive account after signing in. Your files stay in Drive.</p>
+          <h2>${'Less switching.<br>More finding.'}</h2>
+          <p>Bring your cloud storage together in one workspace.</p>
           <div class="feature-list">
-            <div class="feature-row"><span>Connect</span><strong>Google Drive</strong></div>
+            <div class="feature-row"><span>Connect</span><strong>Cloud storage accounts</strong></div>
             <div class="feature-row"><span>Browse</span><strong>Folders and files</strong></div>
             <div class="feature-row"><span>Manage</span><strong>Connections in one place</strong></div>
           </div>

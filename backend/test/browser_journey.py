@@ -81,7 +81,7 @@ def journey(browser, width):
     assert Path(downloaded.value.path()).read_bytes() == b"A synthetic CRiB text file.\n"
     page.get_by_role("link", name="Back to files", exact=True).click()
     expect(page.get_by_role("heading", name="Search results")).to_be_visible()
-    page.get_by_role("link", name="0.1.0-alpha.3").click()
+    page.get_by_role("link", name="0.1.0-alpha.4").click()
     expect(page.get_by_role("heading", name="Changelog")).to_be_visible()
     page.get_by_role("link", name="Back to CRiB").click()
     if width <= 900:

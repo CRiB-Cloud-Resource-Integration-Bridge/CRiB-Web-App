@@ -259,3 +259,7 @@ select:hover { border-color:var(--primary); }
 .icon-check { --glyph:url("/icons/check.svg"); }
 .icon-arrow-down { --glyph:url("/icons/arrow-down.svg"); }
 .icon-chevron-down { --glyph:url("/icons/chevron-down.svg"); }
+.release-card + .release-card { margin-top:1rem; }
+.reading section { margin-block:1.75rem; }
+.reading section h2 { font-size:1.15rem; }
+.auth-right .auth-orb { opacity:1; }
