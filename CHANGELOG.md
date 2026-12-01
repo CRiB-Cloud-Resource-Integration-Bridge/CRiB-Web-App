@@ -14,3 +14,4 @@
 - Replaced fixed workspace canvas sizing with fluid layout and compact navigation.
 - Added connection-state cards, task-focused dashboard, draft policies and public feedback.
 - Added file navigation history, item actions, metadata lookup and compact details.
+- Added profile and account pages, device-local appearance controls, dark mode and compact minimal styling.

@@ -8,3 +8,4 @@ Baseline 683af5e includes audited Alpha 1 (7a9661d). The active workspace inheri
 | 2 | UI-01–04, UI-06–07 | Fluid shell, responsive navigation with native button semantics and local SVG navigation icons. Matrix checks in release verification. |
 | 3 | DB-01–05, DB-07, UI-05, UI-10, CORE-05–07 | Connection-state overview, scoped counts, public policy drafts, working feedback and footer. |
 | 4 | NAV-01–08, NAV-11–12, FILE-01–02 | URL-addressed file views, guarded metadata lookup, separate navigation and row actions, compact details. |
+| 5 | SET-01–04, UI-08–09, DEV-05 | Account menu, device preferences and live system appearance shared with the synthetic catalogue. |

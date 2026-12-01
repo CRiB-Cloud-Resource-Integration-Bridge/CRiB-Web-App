@@ -315,6 +315,11 @@ async function disconnectDrive(event) {
 
 const routes = {
   landing: renderLanding,
+  settings: () => appShell('','Settings','',`<section class="card settings-card"><h2>Appearance</h2>${appearanceControls()}
+    <p>These preferences apply to this device.</p><a class="linkish" href="#account">Account information</a></section>`),
+  account: () => appShell('','Account','',`<section class="card settings-card"><h2>${esc(currentUser.name)}</h2>
+    <p>${esc(currentUser.email)}</p><p>Available sign-in methods · ${[currentUser.hasPassword && 'Password',currentUser.googleLinked && 'Google'].filter(Boolean).join(', ')}</p>
+    <a class="linkish" href="#manage">Manage cloud connections</a></section>`),
   privacy: () => infoPage('privacy'),
   terms: () => infoPage('terms'),
   help: () => infoPage('help'),
@@ -558,14 +563,12 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
           `).join('')}
         </nav>
 
-        <div class="profile" aria-label="Signed-in user">
-          <div class="profile-avatar">${esc(Array.from(currentUser.name || 'U')[0].toUpperCase())}</div>
-          <div class="profile-copy">
-            <strong>${esc(currentUser.name)}</strong>
-            <span>${esc(currentUser.email)}</span>
-          </div>
-        </div>
-        <button class="btn btn-light" type="button" data-logout>Sign out</button>
+        <details class="profile-menu"><summary class="btn btn-light">${icon('user-round')} My profile</summary>
+          <div class="menu-panel"><strong>${esc(currentUser.name)}</strong>
+            <a href="#account">Account</a><a href="#settings">Settings</a><a href="#changelog">What's new</a>
+            <a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#help">Help &amp; feedback</a>
+            <button type="button" data-logout>Sign out</button>
+          </div></details>
       </aside>
 
       <main class="app-main">

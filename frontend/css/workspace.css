@@ -53,3 +53,24 @@ body { padding:clamp(8px,1vw,16px); }
 .menu-panel :is(a,button):hover { background:var(--surface-soft); }
 .detail-panel { max-width:760px; }
 @media(max-width:740px) { .table-row { grid-template-columns:minmax(0,1fr) 60px 44px; } .table-row>:nth-child(3){display:none;} }
+.profile-menu { margin-top:auto; padding-top:1rem; }
+.profile-menu .menu-panel { left:0; right:auto; top:auto; bottom:100%; min-width:min(220px,70vw); }
+.menu-panel>strong { display:block; padding:10px; overflow-wrap:anywhere; }
+.settings-card { max-width:620px; padding:clamp(16px,3vw,32px); }
+select { padding:8px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font:inherit; }
+[data-style=minimal] .content { padding:clamp(12px,1.8vw,30px); }
+[data-style=minimal] :is(.card,.provider-tile,.screen) { box-shadow:none; border-radius:10px; }
+[data-style=minimal] .table-row { min-height:42px; }
+[data-style=minimal] .stat-card { min-height:0; padding:12px 16px; }
+[data-style=minimal] .sidebar { border-inline-start:4px solid var(--primary); }
+[data-style=minimal] .nav-item .ui-icon { display:none; }
+[data-theme=dark] { color-scheme:dark; --bg:#201f25; --surface:#292830; --surface-soft:#33323c; --text:#f4f1ef; --muted:#c0bdc9; --border:#504d5a; --primary:#aaa6ff; --primary-soft:#3c3758; --success-soft:#384324; --danger-soft:#542c3c; }
+[data-theme=dark], [data-theme=dark] body { background:#151419; color:var(--text); }
+[data-theme=dark] :is(.sidebar,.topbar,.landing-nav,.table,.table-row,.btn-light,.tag,.search-box,.auth-left,.prototype-context,.notice,.provider-row,.purpose-panel,.unified-preview,.purpose-card,.unified-provider-row,.field input,.toolbar,.detail-panel,.preview-card,.prototype-scope,.authz-card) { background:var(--surface); color:var(--text); border-color:var(--border); }
+[data-theme=dark] :is(.table-head,.nav-item.active,.tag.violet,.provider-icon,.file-badge,.resource-row:hover) { background:var(--primary-soft); color:#dedbff; }
+[data-theme=dark] :is(.field label,.muted,.nav-item,.hero-lead,.hero-support,.page-head p,.card p,.stat-label,.stat-foot,.detail-row,.landing-main p,.unified-provider-row span,.field-hint,.form-footer) { color:var(--muted); }
+[data-theme=dark] :is(.tag.success,.account-count) { background:#384924; color:#ddfe92; }
+[data-theme=dark] .ui-icon { filter:invert(94%); }
+[data-theme=dark] .btn-primary { background:#5952c7; color:white; }
+[data-theme=dark] .linkish { color:#c3bfff; }
+@media(max-width:900px) { .profile-menu { margin:0; padding:0; } .profile-menu .menu-panel { left:auto; right:0; top:100%; bottom:auto; } }
