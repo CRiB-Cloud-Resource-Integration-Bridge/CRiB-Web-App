@@ -14,7 +14,7 @@ def capture(page, name):
     if directory:
         output = Path(directory)
         output.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=output / (name + ".png"), full_page=True)
+        page.screenshot(path=output / (name + ".png"), full_page=name != "design")
 
 
 def check_size(page, width, height):
@@ -30,6 +30,27 @@ def run(browser):
     context.route(BASE + "/auth/google", authorize)
     context.route(BASE + "/auth/drive/connect", authorize)
     page = context.new_page()
+    page.emulate_media(color_scheme="dark")
+    page.goto(BASE + "/#signup")
+    expect(page.get_by_role("heading",name="Create a CRiB account")).to_be_visible()
+    def luminance(rgb):
+        channels = [float(v) / 255 for v in rgb.removeprefix("rgb(").removesuffix(")").split(",")]
+        return sum(weight * (n/12.92 if n <= .04045 else ((n+.055)/1.055)**2.4)
+                   for n,weight in zip(channels,(.2126,.7152,.0722)))
+    for selector in (".auth-right", ".brand-mark"):
+        bg,fg = page.locator(selector).evaluate("(e)=>[getComputedStyle(e).backgroundColor,getComputedStyle(e).color]")
+        low,high = sorted([luminance(bg),luminance(fg)])
+        assert (high+.05)/(low+.05) >= 4.5, (selector,bg,fg)
+    capture(page,"signup-dark")
+    for width,height in SIZES:
+        page.set_viewport_size({"width":width,"height":height})
+        for public in ("signup","signin","terms","privacy","help","landing"):
+            page.goto(BASE + "/#" + public)
+            expect(page.locator("h1").first).to_be_visible()
+            check_size(page,width,height)
+    page.set_viewport_size({"width":1440,"height":900})
+    capture(page,"landing-dark")
+    page.emulate_media(color_scheme="light")
     page.goto(BASE + "/#signin")
     page.get_by_role("link", name="Continue with Google").click()
     page.get_by_role("link", name="Connect cloud storage").click()
@@ -49,11 +70,43 @@ def run(browser):
     capture(page,"dashboard-desktop-standard-light")
     expect(page.get_by_text("Less than 10% of Google account storage is available.")).to_be_visible()
     expect(page.get_by_label("1 active account")).to_have_count(1)
+    requests = []
+    def record_drive(request):
+        if "/auth/drive/" in request.url:
+            requests.append(request.url)
+    page.on("request", record_drive)
+    for width,height in [(1280,600), (1920,1080), (1024,500), (1440,900)]:
+        page.set_viewport_size({"width":width, "height":height})
+        pane = page.locator(".app-main .content")
+        pane.evaluate("e => e.scrollTop = e.scrollHeight")
+        if height == 500:
+            assert pane.evaluate("e => e.scrollTop > 0")
+        for selector in (".topbar", ".profile-menu summary", ".global-footer"):
+            rect = page.locator(selector).bounding_box()
+            assert 0 <= rect["y"] and rect["y"] + rect["height"] <= height
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1")
+    assert not requests, requests
+    page.remove_listener("request", record_drive)
+    route("manage")
+    expect(page.get_by_text("Planned",exact=True)).to_have_count(2)
+    assert page.locator("img.provider-mark").evaluate_all("(imgs)=>imgs.length===3 && imgs.every(i=>i.complete && i.naturalWidth>0)")
+    capture(page,"connections")
     for width,height in SIZES:
         page.set_viewport_size({"width":width,"height":height})
         for screen in ("dashboard","files","settings","account","manage","providers","authorize","privacy","help","changelog","landing"):
             route(screen)
             check_size(page,width,height)
+        if width == 320:
+            route("dashboard")
+            page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+            profile = page.locator(".sidebar .profile-menu summary")
+            expect(profile).to_be_in_viewport()
+            profile.click()
+            menu = page.locator(".sidebar .profile-menu .menu-panel")
+            expect(menu.get_by_role("link",name="Settings")).to_be_in_viewport()
+            box = menu.bounding_box()
+            assert box["x"] >= 0 and box["x"] + box["width"] <= width
+            page.keyboard.press("Escape")
         if width in (375,820):
             route("dashboard")
             expect(page.get_by_text("950 B", exact=True)).to_be_visible()
@@ -81,8 +134,15 @@ def run(browser):
             capture(page,"files-" + style + "-" + theme)
     page.get_by_role("button",name="Grid view").click()
     expect(page.locator(".grid-view")).to_be_visible()
+    assert page.locator(".grid-view").evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"
+    capture(page,"grid-dark")
+    assert page.evaluate("formatSize(1e9) === '1.0 GB' && formatSize(20971520) === '21.0 MB'")
     page.get_by_label("Actions for <team> notes.txt",exact=True).click()
     expect(page).to_have_url(BASE + "/#files")
+    menu = page.locator(".action-menu[open] .menu-panel")
+    expect(menu).to_be_visible()
+    bounds = menu.bounding_box()
+    assert bounds["y"] >= 0 and bounds["y"] + bounds["height"] <= 900
     context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
     page.get_by_role("button",name="Copy provider link").click()
     expect(page.get_by_text("Provider link copied.",exact=True)).to_be_visible()
@@ -110,11 +170,35 @@ def run(browser):
             expect(page.get_by_role("dialog")).to_be_visible()
             page.keyboard.press("Escape")
             expect(page.get_by_role("dialog")).not_to_be_visible()
-            page.get_by_role("searchbox").fill("TXT-001-B")
+            page.get_by_role("combobox",name="Category",exact=True).select_option("Files")
+            expect(page.locator(".sample:visible")).to_have_count(4)
+            page.get_by_label("Preview width").select_option("phone")
+            assert page.locator(".lab-grid").bounding_box()["width"] <= 375
+            page.get_by_role("combobox",name="Category",exact=True).select_option("")
+            page.get_by_label("Find a component").fill("TXT-001-B")
             expect(page.locator("article.card:visible")).to_have_count(1)
         else:
-            page.get_by_label("Map size").select_option("Large")
-            expect(page.locator("#review")).to_have_attribute("data-size","Large")
+            canvas = page.locator("#route-canvas")
+            original = canvas.get_attribute("viewBox")
+            page.get_by_role("button",name="Zoom in").click()
+            zoomed = canvas.get_attribute("viewBox")
+            assert original != zoomed
+            canvas.focus()
+            page.keyboard.press("ArrowRight")
+            assert canvas.get_attribute("viewBox") != zoomed
+            box = canvas.bounding_box()
+            page.mouse.move(box["x"]+8, box["y"]+8)
+            page.mouse.down()
+            previous = canvas.get_attribute("viewBox")
+            page.mouse.move(box["x"]+48,box["y"]+28,steps=4)
+            page.mouse.up()
+            assert canvas.get_attribute("viewBox") != previous
+            page.get_by_role("button",name="Fit to view").click()
+            assert canvas.get_attribute("viewBox") == original
+            page.locator('[data-node="files"]').click()
+            expect(page.locator("#node-info")).to_contain_text("File details")
+            page.get_by_role("button",name="Reset",exact=True).click()
+            assert canvas.get_attribute("viewBox") == original
         assert not calls
         page.remove_listener("request",check_request)
     assert page.locator('a[href^="/__"]').count() == 0

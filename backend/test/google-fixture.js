@@ -64,7 +64,9 @@ google.googleFetch = async (url, options) => {
     if (pathname.endsWith('/about')) return Response.json({user: {emailAddress: 'drive@example.test'}});
     if (pathname.endsWith('/files')) {
         const query = searchParams.get('q');
-        let items = [folder, owned, restricted, nested, longFile];
+        const sampleFolder = (name) => ({...folder, id:'many-folder-' + name, name, parents:['fixture-many-123']});
+        let items = [folder, owned, restricted, nested, longFile, {...owned,id:'fixture-readme-123',name:'README.md',mimeType:'text/markdown',modifiedTime:'2026-12-03T00:00:00.000Z'},
+            ...['West','East','South','North'].map(sampleFolder), {...owned,id:'many-file-123',name:'A',parents:['fixture-many-123']}];
         const parent = query.match(/'([^']+)' in parents/)?.[1];
         if (parent) items = items.filter(item => item.parents.includes(parent === 'root' ? 'fixture-root-123' : parent));
         const needle = query.match(/name contains '([^']*)'/)?.[1];

@@ -3,7 +3,7 @@
 Use PowerShell with Git, Node.js 22+, Python 3.11+ and Docker running Linux containers. In a new directory run:
 
 ```powershell
-git clone --branch alpha-2 https://github.com/CRiB-Cloud-Resource-Integration-Bridge/CRiB-Web-App.git
+git clone --branch alpha-3 https://github.com/CRiB-Cloud-Resource-Integration-Bridge/CRiB-Web-App.git
 cd CRiB-Web-App/backend
 docker run -d --rm --name crib-local-pg -p 127.0.0.1:15439:5432 -e POSTGRES_DB=cribDB -e POSTGRES_PASSWORD=local-fixture postgres:17
 docker exec crib-local-pg pg_isready -U postgres -d cribDB

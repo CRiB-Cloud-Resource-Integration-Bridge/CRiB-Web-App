@@ -9,7 +9,7 @@ let currentUser = null;
 let pendingNotice = null;
 let shownNotice = null;
 
-const RELEASE = '0.1.0-alpha.2';
+const RELEASE = '0.1.0-alpha.3';
 let labels = {};
 let buildCommit = null;
 const notifications = document.querySelector('#notifications');
@@ -49,11 +49,11 @@ async function refreshUser() {
 
 function formatSize(bytes) {
   if (bytes === null || bytes === undefined) return '—';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
     unit += 1;
   }
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
@@ -346,8 +346,13 @@ async function disconnectDrive(event) {
 
 const routes = {
   landing: renderLanding,
-  settings: () => appShell('','Settings','',`<section class="card settings-card"><h2>Appearance</h2>${appearanceControls()}
-    <p>These preferences apply to this device.</p><a class="linkish" href="#account">Account information</a></section>`),
+  settings: () => appShell('','Settings','',`<div class="settings-groups">
+    <section><div class="settings-heading">${icon('settings')}<h2>Appearance</h2></div>
+      <p>Choose colours and spacing for this device.</p><div class="settings-fields">${appearanceControls()}</div></section>
+    <section><div class="settings-heading">${icon('user-round')}<h2>Account</h2></div>
+      <a class="settings-link" href="#account">Account information ${icon('arrow-right')}</a>
+      <a class="settings-link" href="#manage">Cloud connections ${icon('arrow-right')}</a></section>
+  </div>`),
   account: () => appShell('','Account','',`<section class="card settings-card"><h2>${esc(currentUser.name)}</h2>
     <p>${esc(currentUser.email)}</p><p>Available sign-in methods · ${[currentUser.hasPassword && 'Password',currentUser.googleLinked && 'Google'].filter(Boolean).join(', ')}</p>
     <a class="linkish" href="#manage">Manage cloud connections</a></section>`),
@@ -411,7 +416,7 @@ function render() {
   const renderer = Object.hasOwn(routes, route) ? routes[route] : renderLanding;
   app.innerHTML = renderer();
   const footerHost = app.querySelector('.app-main') || app;
-  footerHost.insertAdjacentHTML('beforeend', footer());
+  footerHost.insertAdjacentHTML('beforeend', footer(RELEASE));
   drawNotice(route);
   bindActions();
 
@@ -473,8 +478,10 @@ async function downloadFile(event, item = files.selected) {
 }
 
 function bindActions() {
-  document.querySelector('[data-grid]')?.addEventListener('click', () => {
-    gridView = !gridView; render(); document.querySelector('[data-grid]').focus();
+  document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => {
+    gridView = button.dataset.view === 'grid';
+    render();
+    document.querySelector('[data-view][aria-pressed=true]').focus();
   });
   document.querySelectorAll('[data-filter]').forEach(field => field.onchange = () => {
     files[field.dataset.filter] = field.value;
@@ -579,19 +586,6 @@ function button(label, route, type = 'primary') {
   return `<a class="btn btn-${type}" href="#${route}" data-route="${route}">${label}</a>`;
 }
 
-function tag(label, style = '') {
-  return `<span class="tag ${style}">${label}</span>`;
-}
-
-function brand() {
-  return `
-    <a class="brand" href="#landing" data-route="landing">
-      <span class="brand-mark">C</span>
-      <span>CRiB</span>
-    </a>
-  `;
-}
-
 function appShell(active, title, subtitle, body, actions = '', searchPlaceholder = 'Search files and folders', searchText = '') {
   const nav = [
     [labels.dashboard || 'Dashboard', 'dashboard'],
@@ -613,12 +607,7 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
           `).join('')}
         </nav>
 
-        <details class="profile-menu"><summary class="btn btn-light">${icon('user-round')} My profile</summary>
-          <div class="menu-panel"><strong>${esc(currentUser.name)}</strong>
-            <a href="#account">Account</a><a href="#settings">Settings</a><a href="#changelog">What's new</a>
-            <a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#help">Help &amp; feedback</a>
-            <button type="button" data-logout>Sign out</button>
-          </div></details>
+        ${profileMenu(currentUser.name)}
       </aside>
 
       <main class="app-main">
@@ -653,8 +642,8 @@ let gridView = false;
 function fileTable(items) {
   return `
     <div class="table ${gridView && currentRoute() === 'files' ? 'grid-view' : ''}">
-      <div class="table-row table-head"><div>Name</div><div>Type</div><div>Modified</div><div>Actions</div></div>
-      ${items.map(item => resourceRow(item,typeInfo(item)[0],formatDate(item.modifiedAt))).join('')}
+      <div class="table-row table-head"><div>Name</div><div>Type</div><div class="row-date">Modified</div><div class="row-size">Size</div><div>Actions</div></div>
+      ${items.map(item => resourceRow(item,typeInfo(item)[0],formatDate(item.modifiedAt),formatSize(item.size))).join('')}
     </div>
   `;
 }
@@ -668,7 +657,7 @@ function loadingTable() {
 
   return `
     <div class="table">
-      <div class="table-row table-head"><div>NAME</div><div>TYPE</div><div>MODIFIED</div><div></div></div>
+      <div class="table-row table-head"><div>NAME</div><div>TYPE</div><div class="row-date">Modified</div><div class="row-size">Size</div><div></div></div>
       ${skeleton}
     </div>
   `;
@@ -704,9 +693,9 @@ function renderChangelog() {
           <h2>${RELEASE}</h2>
           <p>1 December 2026 · Build ${esc(buildCommit || 'unavailable')}</p>
           <ul>
-            <li>Added adaptive navigation, account settings and device appearance preferences.</li>
-            <li>Added back and forward navigation, row actions, storage usage, date and format filters, and sorting.</li>
-            <li>Google sign-in and Drive use the existing read-only integration.</li>
+            <li>Desktop file lists scroll while search, profile and footer stay in view.</li>
+            <li>Folders appear first by default. File rows show sizes and offer separate actions in list and grid views.</li>
+            <li>Improved dark-mode contrast, provider identification, settings and public pages.</li>
           </ul>
         </section>
       </main>
@@ -715,11 +704,6 @@ function renderChangelog() {
 
 function quotaLabel(value) {
   return value == null ? labels.quotaUnknown || 'Unavailable' : formatSize(value);
-}
-
-function footer() {
-  return `<footer class="global-footer"><span>CRiB · ${RELEASE}</span><nav aria-label="Footer">
-    <a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a><a href="#changelog">Changelog</a><a href="#help">Help &amp; feedback</a></nav></footer>`;
 }
 
 const information = {
@@ -763,6 +747,11 @@ function renderLanding() {
           ${providerOverview(currentUser?.drive.status || 'not_connected')}
         </div>
       </section>
+      <section class="about-crib" aria-labelledby="about-title">
+        <div><h2 id="about-title">About CRiB</h2><p>CRiB connects your workspace to the files you already keep in Google Drive.</p></div>
+        <div>${icon('cloud')}<h3>Connect your storage</h3><p>Sign in to CRiB, then choose the Google account that holds your files. You can disconnect it at any time.</p></div>
+        <div>${icon('folder')}<h3>Work with the original</h3><p>Open folders, search by name or download an eligible file. Your Drive stays read-only, and CRiB keeps no separate file library or search history.</p></div>
+      </section>
     </div>
   `;
 }
@@ -777,7 +766,7 @@ function renderAuth(mode) {
         <form class="auth-form" data-auth-form="${signup ? 'signup' : 'signin'}">
           <div class="eyebrow">${signup ? 'Create your workspace' : 'Welcome back'}</div>
           <h1>${signup ? 'Create a CRiB account' : 'Sign in to CRiB'}</h1>
-          <p>${signup ? 'Create an account to keep your cloud connections together in one place.' : 'Continue to your unified cloud workspace.'}</p>
+          <p>${signup ? 'Create an account to keep your cloud connections together in one place.' : 'Access your connected storage.'}</p>
 
           ${signup ? `
             <div class="field">
@@ -816,10 +805,10 @@ function renderAuth(mode) {
         <div class="auth-content">
           ${tag('CRiB')}
           <h2>${signup ? 'Set up one<br>cloud workspace.' : 'Less switching.<br>More finding.'}</h2>
-          <p>CRiB brings supported cloud-storage connections into one interface so files can be browsed through the same workflow.</p>
+          <p>Connect a Google Drive account after signing in. Your files stay in Drive.</p>
           <div class="feature-list">
-            <div class="feature-row"><span>Connect</span><strong>Supported providers</strong></div>
-            <div class="feature-row"><span>Browse</span><strong>Unified resource view</strong></div>
+            <div class="feature-row"><span>Connect</span><strong>Google Drive</strong></div>
+            <div class="feature-row"><span>Browse</span><strong>Folders and files</strong></div>
             <div class="feature-row"><span>Manage</span><strong>Connections in one place</strong></div>
           </div>
         </div>
@@ -845,28 +834,9 @@ function renderEmptyDashboard() {
 
 function renderProviderSelection() {
   const drive = currentUser.drive;
-  const providerCard = (code, name, description, status, action) => `
-    <article class="card provider-card">
-      <div class="provider-card-top">
-        <div class="provider-icon">${code}</div>
-        ${status}
-      </div>
-      <h3>${name}</h3>
-      <p>${description}</p>
-      ${action}
-    </article>
-  `;
-
-  const driveCard = drive.connected
-    ? providerCard('GD', 'Google Drive', `Connected as ${esc(drive.accountEmail || 'your Google account')}. Browse your files or manage the connection.`, tag('Connected', 'success'), button('Manage connection', 'manage', 'light'))
-    : providerCard('GD', 'Google Drive', 'Connect your Google Drive account, then browse your folders and files through CRiB. CRiB can only read your files.', tag('Available', 'violet'), button('Connect provider', 'authorize'));
-
+  const action = drive.connected ? button('Manage connection','manage','light') : button('Connect provider','authorize');
   const body = `
-    <div class="provider-grid">
-      ${driveCard}
-      ${providerCard('OD', 'OneDrive', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
-      ${providerCard('DB', 'Dropbox', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
-    </div>
+    ${providerOverview(drive.status, action)}
 
     <div class="notice">CRiB asks Google for read-only access. It cannot change, delete or upload anything in your Drive.</div>
   `;
@@ -880,7 +850,7 @@ function renderAuthorize() {
       <div class="card authz-card">
         <div class="authz-head">
           <div class="authz-title">
-            <div class="provider-icon authz-icon">GD</div>
+            ${providerMark('Google Drive')}
             <div>
               <div class="eyebrow">Authorization</div>
               <h2 class="authz-heading">Connect Google Drive</h2>
@@ -983,13 +953,13 @@ function renderFiles() {
   const body = `
     ${locationToolbar()}
     <div class="toolbar">
-      <button class="btn btn-light" data-grid aria-pressed="${gridView}">Grid view</button>
+      <div class="file-filters">
       <label for="resource-kind">Type</label>
       <select class="search-box" id="resource-kind" data-kind>
         ${[['', 'All resources'], ['file', 'Files'], ['folder', 'Folders']].map(([value, name]) =>
           `<option value="${value}" ${files.kind === value ? 'selected' : ''}>${name}</option>`).join('')}
       </select>
-      ${filterSelect('sort','Sort',[['','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+
       <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
       <details class="advanced" ${files.before || files.mime ? 'open' : ''}><summary>${esc(labels.advanced || 'Advanced filters')}</summary>
         ${filterSelect('mime','File format',[['','Any format'],['application/pdf','PDF'],['text/plain','Plain text'],['application/vnd.google-apps.document','Google Doc']])}
@@ -997,7 +967,12 @@ function renderFiles() {
       </details>
       ${filterKeys.some(key => files[key]) ? '<button class="btn btn-light" data-reset-filters>Reset filters</button>' : ''}
       ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : ''}
-      <div class="toolbar-spacer"></div>
+      </div><div class="file-order">
+        ${filterSelect('sort','Sort',[['','Folders first'],['name','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+        <div class="view-switch" role="group" aria-label="File view">
+          <button data-view="list" aria-label="List view" aria-pressed="${!gridView}">List</button>
+          <button data-view="grid" aria-label="Grid view" aria-pressed="${gridView}">Grid</button>
+        </div></div>
 
     </div>
 
@@ -1048,25 +1023,11 @@ function renderProviderManagement() {
   const drive = currentUser.drive;
   const expired = drive.status === 'expired';
 
-  const driveRow = drive.status === 'not_connected'
-    ? `<div class="card provider-row">
-         <div class="provider-icon">GD</div>
-         <div class="provider-row-copy">
-           <h3>Google Drive</h3>
-           <p>Not connected yet.</p>
-         </div>
-         ${tag('Not connected')}
-         ${button('Connect', 'authorize')}
-       </div>`
-    : `<div class="card provider-row">
-         <div class="provider-icon">GD</div>
-         <div class="provider-row-copy">
-           <h3>Google Drive</h3>
-           <p>${esc(drive.accountEmail || 'Google account')} · connected ${esc(formatDate(drive.connectedAt))}</p>
-         </div>
-         ${expired ? tag('Needs attention', 'danger') : tag('Connected', 'success')}
-         ${expired ? `<a class="btn btn-primary" href="/auth/drive/connect">Reconnect</a>` : button('Browse files', 'files', 'light')}
-       </div>`;
+  let action = button('Connect','authorize');
+  if (expired) action = '<a class="btn btn-primary" href="/auth/drive/connect">Reconnect</a>';
+  else if (drive.connected) action = button('Browse files','files','light');
+  const detail = drive.status === 'not_connected' ? '' : [drive.accountEmail, formatDate(drive.connectedAt)].filter(Boolean).join(' · ');
+  const driveRow = providerOverview(drive.status, action, detail);
 
   const disconnectCard = drive.status === 'not_connected' ? '' : `
     <div class="section-head"><h3>Connection actions</h3></div>

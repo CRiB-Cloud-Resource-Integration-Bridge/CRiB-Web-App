@@ -1,16 +1,16 @@
 # Development roadmap
 
-Alpha 2 implements read-only browsing, quota, list/grid views, profile and settings, filters, appearance and English localization groundwork. The following items are deferred. They have no enabled controls or new Google permissions in this release.
+Alpha 3 retains read-only browsing, quota, list/grid views, profile and settings, filters, appearance and English localization groundwork. The following items are deferred. They have no enabled controls or new Google permissions in this release.
 
 | Reference | Target | Requirement |
 | --- | --- | --- |
 | UI-11 | Next deployment | User-controlled hide/show desktop sidebar, restore accessible toggle, preference if desired. Responsive mobile collapse is current scope. |
-| DEV-09 | Next deployment | Richer catalogue variant comparison/approval and sitemap pan/zoom if not completed, interactive design review without new backend storage. |
+| DEV-09 | Next deployment | Side-by-side catalogue comparison and an approval workflow. Alpha 3 includes a connected sitemap with zoom and pan. |
 | FILE-03 | Next deployment | Provider-direct browser download using official Drive `webContentLink` for eligible binary files; capability check, correct Google browser account, no CRiB file-byte relay where supported. |
 | FILE-04 | Next deployment | Google-native exports via documented `exportLinks` or bounded fallback; account/format/permission limits. |
 | FILE-05 | Next deployment | In-app previews for permitted text/images/PDF initially, then appropriate audio/video and document formats; provider-direct preferred, no persistence, safe MIME/sandbox handling, no executing untrusted HTML/SVG. |
 | FILE-12 | Next deployment | Bounded streaming fallback to reduce RAM, cancellation/timeouts/size/concurrency safeguards; still consumes Render bandwidth. Never just raise existing download cap. |
-| NAV-16 | Next deployment | Keyboard file-manager shortcuts and further advanced browsing, list/grid if not completed. |
+| NAV-16 | Next deployment | Keyboard file-manager shortcuts and further advanced browsing. Alpha 3 includes list and grid views. |
 | SET-05 | Next deployment | Account settings including safe name/password change if approved; explicit account linking, no silent replacement. |
 | SET-06B | Next deployment | Complete translations from JSON key catalogue, selector in profile quick menu and settings; no fake incomplete languages. |
 | DB-09 | Later | Dashboard widget selection/reordering if approved. Default useful stats first. |
