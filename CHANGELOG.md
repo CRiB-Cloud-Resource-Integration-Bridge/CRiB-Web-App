@@ -6,3 +6,4 @@
 - Adjusted the existing layout for smaller screens and added visible search controls, accessible form labels, dismissible notices and disconnect confirmation.
 - Added a release identifier and changelog in the app, file/folder filters, and downloads for eligible binary files up to 20 MB.
 - Retained existing auth and Drive routes, connection encryption, database schema, deployment settings and Google scopes. Email delivery and recovery are deferred.
+- Release audit corrected automatic Google/email account merging, callback state consumption, disconnect/revocation feedback and provider request timeouts. Download buffers and simultaneous provider transfers are bounded. Offline regression coverage includes tablet layout, pagination, expired grants, separate Drive accounts and password preservation.

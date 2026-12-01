@@ -24,29 +24,54 @@ google.newFlow = (req, purpose) => {
 google.exchangeCode = async (code, verifier) => {
     const identity = identities.get(verifier);
     if (!identity) throw new Error('Missing fixture identity');
+    identities.delete(verifier);
+    if (code.startsWith('collision-')) {
+        return {id_token: JSON.stringify({...identity, email: code.slice(10)})};
+    }
+    if (code === 'manual-signin') return {id_token: JSON.stringify({...identity, id: 'local-demo'})};
+    if (code === 'missing-scope') return {scope: 'openid'};
+    if (code === 'expired') return {refresh_token: 'expired', access_token: 'expired', scope};
+    if (code === 'revoke-error') return {refresh_token: 'revoke-error', access_token: 'fixture-drive', scope};
+    if (code === 'second-drive') return {refresh_token: 'second-drive', access_token: 'second-drive', scope};
     if (code === 'signin') return {id_token: JSON.stringify(identity)};
     return {refresh_token: 'fixture-refresh', access_token: 'fixture-drive', scope};
 };
 google.verifyIdToken = async (token) => {
-    const {nonce, id} = JSON.parse(token);
-    return {nonce, sub: id, email: id + '@example.test', email_verified: true};
+    const {nonce, id, email} = JSON.parse(token);
+    return {nonce, sub: id, email: email || id + '@example.test', email_verified: true};
 };
 google.refreshAccessToken = async (token) => {
+    if (token === 'expired') throw Object.assign(new Error('expired fixture'), {googleError: 'invalid_grant'});
     if (token !== 'fixture-refresh') throw new Error('Unexpected refresh token');
     return {access_token: 'fixture-drive', expires_in: 3600};
 };
-google.revokeToken = async () => {};
+google.revokeToken = async token => {
+    if (token === 'revoke-error') throw new Error('Revocation failure fixture');
+};
 google.googleFetch = async (url, options) => {
+    if (options.headers.Authorization === 'Bearer second-drive') {
+        return new URL(url).pathname.endsWith('/files') ? Response.json({files: []}) : new Response(null, {status: 404});
+    }
     if (options.headers.Authorization !== 'Bearer fixture-drive') return new Response(null, {status: 401});
     const {pathname, searchParams} = new URL(url);
     if (pathname.endsWith('/about')) return Response.json({user: {emailAddress: 'drive@example.test'}});
     if (pathname.endsWith('/files')) {
         const query = searchParams.get('q');
         let items = query.includes("'fixture-folder-123' in parents") ? [owned, restricted] : [folder, owned, restricted];
-        if (query.includes('name contains')) items = items.filter(item => item.name.includes('notes'));
+        const needle = query.match(/name contains '([^']*)'/)?.[1];
+        if (needle) items = items.filter(item => item.name.includes(needle));
         if (query.includes('mimeType !=')) items = items.filter(item => item.mimeType !== folderMime);
         if (query.includes('mimeType =')) items = items.filter(item => item.mimeType === folderMime);
-        return Response.json({files: items});
+        if (searchParams.get('pageToken') === 'fixture-next') {
+            return Response.json({files: [{...owned, id: 'long-fixture-123', name: '資料'.repeat(120) + '.txt'}]});
+        }
+        return Response.json({files: items, nextPageToken: query === "'root' in parents and trashed = false" ? 'fixture-next' : undefined});
+    }
+    if (pathname.endsWith('/fixture-large-123')) {
+        return Response.json({...owned, size: String(20 * 1024 * 1024 + 1)});
+    }
+    if (pathname.endsWith('/fixture-changed-123')) {
+        return searchParams.get('alt') === 'media' ? new Response('abc') : Response.json({...owned, size: '2'});
     }
     const item = [owned, restricted].find(file => pathname.endsWith('/' + file.id));
     if (!item) return new Response(null, {status: 404});

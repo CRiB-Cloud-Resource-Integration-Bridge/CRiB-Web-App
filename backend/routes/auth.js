@@ -246,7 +246,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const user = await store.findByEmail(key);
     const passwordTrue = await bycrypt.compare(password, user && user.passwordHash ? user.passwordHash : DUMMY_HASH);
-    if (!user || !user.passwordHash || !passwordTrue) {
+    if (!user || !user.passwordHash || !passwordTrue || Buffer.byteLength(password) > 72) {
         recordFailure(key);
         return fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password!');
     }
@@ -274,12 +274,13 @@ router.get('/me', requireLogin, async (req, res) => {
 });
 
 
-router.get('/google', oauthLimiter, (req, res) => {
+router.get('/google', oauthLimiter, async (req, res) => {
     if (!google.GOOGLE_READY) {
         return fail(res, 503, 'GOOGLE_NOT_CONFIGURED', 'Google sign-in is not set up on this server yet.');
     }
     const {state, nonce, challenge} = google.newFlow(req, 'signin');
-    res.redirect(
+    await google.persistFlow(req);
+        res.redirect(
         google.googleUrl({
             scope: 'openid email profile',
             state,
@@ -290,7 +291,7 @@ router.get('/google', oauthLimiter, (req, res) => {
     );
 });
 
-async function singIn(req, res, flow, tokens) {
+async function signIn(req, res, flow, tokens) {
     if (!tokens.id_token) {
         throw new Error('Google did not send id_token');
     }
@@ -311,10 +312,7 @@ async function singIn(req, res, flow, tokens) {
     if (!user) {
         const mail = await store.findByEmail(email);
         if (mail) {
-            if (mail.googleId) {
-                throw new Error('email already linked to another Google account.');
-            }
-            user = await store.updateUser(mail.id, {googleId: profile.sub, passwordHash: null});
+            return google.finish(res, 'use_existing_login', 'signin');
         } else {
             const name = (profile.name || email.split('@')[0]).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 80) || 'CRiB user';
             user = await store.createUser({email, name, googleId: profile.sub});
@@ -338,6 +336,10 @@ router.get('/google/callback', oauthLimiter, async (req, res) => {
     const isDrive = flow.purpose === 'drive';
     const screen = isDrive ? 'providers' : 'signin';
 
+    const state = req.query.state;
+    if (!isDrive || req.query.error || typeof req.query.code !== 'string' || req.query.code.length > 2048) {
+        if (!await store.consumeFlow(req.sessionID, state)) return google.finish(res, 'session_expired', 'signin');
+    }
     if (req.query.error) {
         return google.finish(res, isDrive ? 'drive_denied' : 'google_denied', screen);
     }
@@ -348,9 +350,10 @@ router.get('/google/callback', oauthLimiter, async (req, res) => {
 
     try {
         const tokens = await google.exchangeCode(code, flow.verifier);
-        return isDrive ? await drive.finishDriveConnect(req, res, flow, tokens) : await singIn(req, res, flow, tokens);
+        return isDrive ? await drive.finishDriveConnect(req, res, flow, tokens) : await signIn(req, res, flow, tokens);
     } catch (err) {
-        console.error('[google callback]', err.message);
+        if (isDrive) await store.consumeFlow(req.sessionID, state);
+        console.warn('[google callback] authorization failed');
         return google.finish(res, isDrive ? 'drive_failed' : 'google_failed', screen);
     }
 });
@@ -371,7 +374,7 @@ router.use((err, req, res, next) => {
     }
 
     const reference = `CRB-500-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-    console.error(`[${reference}]`, err);
+    console.error(`[${reference}] request failed`);
     fail(res, 500, 'SERVER_ERROR', `Something went wrong. Reference: ${reference}`);
 });
 

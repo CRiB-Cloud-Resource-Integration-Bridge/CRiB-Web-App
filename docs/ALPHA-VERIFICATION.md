@@ -53,4 +53,19 @@ The fixture substitutes Google's token, profile and Drive responses. The tests e
 - Use a dedicated test Google account and a separate test database on an already approved test instance to verify live Google sign-in, read-only consent, listing, search, download of a small test file, disconnect and reconnect. Verify a second account starts without a connection.
 - After approval and merge, the Render maintainer can switch its deploy branch to `main` using the existing service settings. Run `/healthz` and `/readyz` and verify the release identifier.
 
-Live Google consent and production deployment are pending. Email delivery, password recovery, advanced authentication, additional providers, write operations, thumbnails, file history, Google-native exports and in-app preview are deferred. The hosted implementation's Google/email account linking policy is unchanged.
+Live Google consent and production deployment are pending. Email delivery, password recovery, advanced authentication, additional providers, write operations, thumbnails, file history, Google-native exports and in-app preview are deferred. An email collision now requires the existing CRiB sign-in method. Already-linked Google identities continue to use their stored Google subject.
+
+## Independent release audit
+
+| Severity | Confirmed finding at d177817 | Correction and evidence |
+| --- | --- | --- |
+| High | An unfamiliar Google subject with a matching email could replace the password credential. | A collision returns to the original login method. A regression verifies the password still works and the other browser is unauthenticated. Existing linked subjects still sign in. Previously erased hashes cannot be recovered. |
+| High | Callback state was consumed only in the request's session snapshot. A pending Drive authorization could restore a disconnected grant. | Claim the persisted session state in PostgreSQL. Drive installation and state consumption are atomic. Disconnect invalidates pending grants across sessions. |
+| Medium | A fast callback could arrive before state was persisted. | Save the session before issuing the authorization redirect. This corrected a failure observed during the audit. |
+| Medium | Revocation ignored an HTTP rejection, while the UI depended on a silently failing account refresh. | Return local removal and unconfirmed provider revocation distinctly. Direct users to Google Account permissions when needed. Logout destroys the CRiB session independently of the Google session. |
+| Medium | The Google timeout ended at response headers. Downloads allocated a second full-size copy and lacked a transfer concurrency bound. | Apply a body deadline, two concurrent provider transfers, a bounded buffer and a size-change failure. Retain the 20 MiB ceiling. |
+| Low | Release package metadata and architecture documentation disagreed with the working application. | Aligned release metadata, documentation and offline startup instructions. |
+
+A fresh PostgreSQL 17 database was initialized by Nikola's original server. A synthetic account, session cookie and user-bound encrypted grant from that server worked after the alpha took over the same database and keys. The API suite checked two independently connected accounts, consent state, expiration, reconnection, exact bytes and insufficient download permission. Chromium passed the full journey at 1440, 820 and 375 pixels, including a paginated result with a long Unicode filename. The production dependency audit reported zero known advisories when run. No production service was used for these tests.
+
+Residual risks include provider-side revocation overlapping a brand-new consent, in-flight responses that began before sign-out, and reverse-proxy query logging outside Node's control. Login throttling and download admission are per process. Native document export, unrestricted shared-drive coverage and a full accessibility audit remain outside the verified release. Live Google certificate validation, consent, real-file permissions, assessor access and the Render cutover require independent verification. Linux execution covered the commands underlying the PowerShell guide.

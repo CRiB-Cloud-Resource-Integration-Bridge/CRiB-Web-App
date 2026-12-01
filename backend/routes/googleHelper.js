@@ -55,13 +55,17 @@ function newFlow(req, purpose) {
   return { state, nonce, challenge: b64url(crypto.createHash('sha256').update(verifier).digest()) };
 }
 
+async function persistFlow(req) {
+    await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+}
+
 function takeFlow(req, state) {
     const flows = req.session && req.session.oauth;
     if (typeof state !== 'string' || !flows || !Object.hasOwn(flows, state)) {
         return null;
     }
     const flow = flows[state];
-    delete flows[state];
+    // The database consumes the persisted state atomically.
     return Date.now() - flow.createdAt > FLOW_TTL ? null : flow;
 }
 
@@ -83,13 +87,9 @@ function finish(res, notice, screen) {
 
 
 async function googleFetch(url, options = {}, timeout = 10000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-    try {
-        return await fetch(url, {...options, signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal});
-    } finally {
-        clearTimeout(timer);
-    }
+    const deadline = AbortSignal.timeout(timeout);
+    const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+    return fetch(url, {...options, signal});
 }
 
 async function postToken(params) {
@@ -114,11 +114,12 @@ const exchangeCode = (code, codeVerifier) =>
 const refreshAccessToken = (refreshToken) => postToken({ grant_type: 'refresh_token', refresh_token: refreshToken });
 
 async function revokeToken(token) {
-    await googleFetch(
+    const response = await googleFetch(
         GOOGLE_REVOKE_URL,
         {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({token})},
         8000
     );
+    if (!response.ok) throw new Error('Revocation unconfirmed');
 }
 
 async function verifyIdToken(idToken) {
@@ -148,6 +149,7 @@ module.exports = {
   FRONTEND_URL,
   GOOGLE_READY,
   newFlow,
+  persistFlow,
   takeFlow,
   googleUrl,
   finish,

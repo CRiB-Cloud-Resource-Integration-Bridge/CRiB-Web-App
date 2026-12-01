@@ -88,6 +88,11 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
                 throw new HttpError(404, 'FILE_NOT_FOUND', 'This file is unavailable.');
             }
             if (res.status === 401) {
+                 const cached = accessCache.get(userId);
+                 if (cached?.token === token) {
+                     await store.expireDrive(userId, cached.tokenKey);
+                     accessCache.delete(userId);
+                 }
                  throw new HttpError(409, 'DRIVE_EXPIRED', 'Google Drive access has expired. Please connect Drive again.');
             }
              throw new HttpError(res.status === 403 ? 403 : 502, 'DRIVE_ERROR', 'Google Drive did not allow this request.');
@@ -95,11 +100,12 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         return options.media ? res : res.json();
     }
 
-    router.get('/connect', oauthLimiter, requireLogin, (req, res) => {
+    router.get('/connect', oauthLimiter, requireLogin, async (req, res) => {
         if (!google.GOOGLE_READY) {
             return fail(res, 503, 'GOOGLE_NOT_CONFIGURED', 'Google is not set up on this server yet.');
         }
         const {state, challenge} = google.newFlow(req, 'drive');
+        await google.persistFlow(req);
         res.redirect(
             google.googleUrl({
                 scope: DRIVE_SCOPE,
@@ -118,6 +124,7 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
             return google.finish(res, 'session_expired', 'signin');
         }
         if (!String(tokens.scope || '').split(' ').includes(DRIVE_SCOPE)) {
+            await store.consumeFlow(req.sessionID, req.query.state);
             return google.finish(res, 'drive_scope_missing', 'providers');
         }
         if (!tokens.refresh_token || !tokens.access_token) {
@@ -137,13 +144,14 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         }
 
         const tokenKey = google.encrypt(tokens.refresh_token, user.id);
-        await store.saveDrive(user.id, {
+        const saved = await store.saveDrive(user.id, {
             refreshTokenEnc: tokenKey,
             accountEmail,
             scope: DRIVE_SCOPE,
             status: 'active',
             connectedAt: new Date().toISOString(),
-        });
+        }, req.sessionID, req.query.state);
+        if (!saved) return google.finish(res, 'session_expired', 'signin');
         accessCache.set(user.id, {tokenKey, token: tokens.access_token, expiresAt: Date.now() + (Number(tokens.expires_in) || 3600) * 1000});
         return google.finish(res, 'drive_connected', 'providers');
     }
@@ -191,7 +199,8 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         });
     });
 
-    router.get('/files/:fileId/download', requireLogin, async (req, res) => {
+    let activeDownloads = 0;
+    async function download(req, res) {
         const {fileId} = req.params;
         if (!/^[A-Za-z0-9_-]{10,100}$/.test(fileId)) {
             return fail(res, 400, 'INVALID_FILE', 'The file ID is invalid.');
@@ -206,7 +215,7 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         }
 
         const media = await driveGet(req.user.id, path, {alt: 'media'}, {signal, media: true, resource: true});
-        const chunks = [];
+        const contents = Buffer.alloc(Number(item.size));
         let size = 0;
         try {
             for await (const chunk of media.body || []) {
@@ -214,7 +223,10 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
                 if (size > MAX_DOWNLOAD_BYTES) {
                     return fail(res, 413, 'DOWNLOAD_TOO_LARGE', 'CRiB limits downloads to 20 MB.');
                 }
-                chunks.push(chunk);
+                if (size > contents.length) {
+                    return fail(res, 502, 'DOWNLOAD_CHANGED', 'The file changed during the download. Try again.');
+                }
+                contents.set(chunk, size - chunk.length);
             }
         } catch {
             return fail(res, 502, 'DOWNLOAD_INTERRUPTED', 'The download was interrupted. Try again.');
@@ -223,17 +235,30 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
             return fail(res, 502, 'DOWNLOAD_CHANGED', 'The file changed during the download. Try again.');
         }
         res.attachment((item.name || 'download').replace(/[\\/\u0000-\u001f\u007f]/g, '_'));
-        res.type('application/octet-stream').send(Buffer.concat(chunks, size));
+        res.type('application/octet-stream').send(contents);
+    }
+
+    router.get('/files/:fileId/download', requireLogin, async (req, res) => {
+        if (activeDownloads >= 2) {
+            res.set('Retry-After', '5');
+            return fail(res, 429, 'DOWNLOAD_BUSY', 'Downloads are busy. Please try again shortly.');
+        }
+        activeDownloads++;
+        try {
+            await download(req, res);
+        } finally {
+            activeDownloads--;
+        }
     });
 
     router.post('/disconnect', requireLogin, async (req, res) => {
-        const connection = await store.getDrive(req.user.id);
-        if (connection && await store.deleteDrive(req.user.id, connection.refreshTokenEnc)) {
-            accessCache.delete(req.user.id);
+        const encrypted = await store.disconnectDrive(req.user.id);
+        accessCache.delete(req.user.id);
+        if (encrypted) {
             try {
-                await google.revokeToken(google.decrypt(connection.refreshTokenEnc, req.user.id));
+                await google.revokeToken(google.decrypt(encrypted, req.user.id));
             } catch {
-                console.warn('[drive] could not revoke the token at Google, removing it on our side anyway');
+                return res.json({ok: true, revocation: 'unconfirmed'});
             }
         }
         res.json({ok: true});

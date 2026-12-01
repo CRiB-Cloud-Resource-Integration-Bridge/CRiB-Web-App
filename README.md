@@ -17,3 +17,9 @@ From `backend/`, run `npm ci`. Set `DATABASE_URL`, `SESSION_SECRET`, and `TOKEN_
 Start the server with `npm start` and open the configured origin. `/healthz` checks the process and `/readyz` checks PostgreSQL. Google sign-in and Drive require the existing `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` configuration. For an isolated fixture setup and release checks, see [Alpha release verification](docs/ALPHA-VERIFICATION.md).
 
 Production uses Render Free for Node.js, Neon Free for PostgreSQL, and Google Cloud for OAuth. Keep the existing Render root, start command, environment settings, and callback URL when reviewing the alpha. Deployment remains a separate maintainer action.
+
+[Windows PowerShell demo and tests](docs/WINDOWS.md) · [Architecture](docs/ARCHITECTURE.md) · [Approval, deployment and rollback](docs/CUTOVER.md) · [Roadmap and transfer investigation](docs/ROADMAP.md)
+
+### Assessment 2 server-side technology note (draft)
+
+CRiB uses Node.js and Express to serve the interface and handle account, authorization and file requests. PostgreSQL stores account records, password hashes, sessions and encrypted Google Drive grants. When a user opens a folder or searches for a filename, Express checks the session and requests the permitted resources from Google Drive. The browser builds its list from that response. File names, folder structures and file contents stay out of the application database. A request to download a file triggers a fresh permission and size check before Express returns the attachment. Shared JavaScript views render navigation, provider cards and resource rows across the workspace, replacing the manual work of maintaining separate pages for each folder or file. The same routes run locally with a simulated Google provider for repeatable testing. Render hosts the Node.js service and Neon provides PostgreSQL. Review this draft against the Canvas rubric and disclose AI assistance in the submission.

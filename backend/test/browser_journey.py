@@ -50,6 +50,9 @@ def journey(browser, width):
     page.get_by_role("link", name="Continue to Google").click()
     expect(page.get_by_text("Google Drive is now connected.")).to_be_visible()
     page.get_by_role("link", name="Browse files").last.click()
+    page.get_by_role("button", name="Load more").click()
+    expect(page.get_by_text("資料" * 120 + ".txt", exact=True)).to_be_visible()
+    fits(page)
     page.get_by_role("link", name="Team folder", exact=False).click()
     expect(page.get_by_role("heading", name="Team folder")).to_be_visible()
     page.get_by_role("link", name="Up one level").click()
@@ -84,7 +87,7 @@ def journey(browser, width):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("CRIB_CHROMIUM"))
-        for width in (1440, 375):
+        for width in (1440, 820, 375):
             journey(browser, width)
             print(f"PASS: Chromium {width}px")
         browser.close()

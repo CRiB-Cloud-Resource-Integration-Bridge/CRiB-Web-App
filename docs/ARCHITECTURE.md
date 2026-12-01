@@ -1,12 +1,9 @@
-Browser:
-  -  Flask:
-    -  HTML/CSS/JS
-    -  SQLite
-    -  Provider service
+# Alpha architecture
 
--> Mock Provider
+Render runs one Node.js service. Express serves the HTML, CSS and JavaScript from `frontend/` and mounts the account and Drive routes under `/auth`. GitHub Pages serves the separate Assessment 1 prototype.
 
-LATER:
-- Mock Provider
-  -> becomes Google Provider
-    -> Google Drive
+Neon PostgreSQL stores users, bcrypt password hashes, Google subject identifiers, encrypted refresh tokens, connection status, session JSON and migration records. The browser has an HTTP-only session cookie. Production uses a secure SameSite=Lax cookie behind the trusted Render proxy. Login regenerates the session. Logout destroys the server session. Login rate limits are process-local.
+
+Google sign-in checks the ID token with Google's library, verifies its nonce and verified email, and identifies returning users by Google subject. An email collision requires the original login method. Drive consent uses its own state and PKCE challenge and the existing read-only scope. PostgreSQL consumes callback state. A Drive callback claims the still-live session when saving a connection. Disconnect cancels pending authorizations, removes the local grant and attempts Google revocation. A failed revocation is reported separately. Tokens use Nikola's AES-256-GCM v1 format bound to the CRiB user ID.
+
+Drive supplies file metadata on request. Search, breadcrumbs and file details live in browser memory. The API sets no-store on authenticated responses. It checks Drive permission and file size again on download. Up to two provider downloads run concurrently per process with a 20 MiB limit each. Bytes are held in memory until the attachment response. The user's browser saves the requested attachment. No application database table or disk cache stores provider files, listings, thumbnails, searches or activity. Hosting access-log retention is outside the application. Omit query strings from any future access logging because search terms and OAuth callbacks use URLs.

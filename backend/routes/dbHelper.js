@@ -215,11 +215,27 @@ const store = {
         return rows[0] ? toDrive(rows[0]) : null;
     },
 
-    async saveDrive(userId, connection) {
+    async consumeFlow(sid, state) {
+        const result = await pool.query(
+            "UPDATE user_sessions SET sess = sess::jsonb #- ARRAY['oauth',$2] WHERE sid=$1 AND expire>now() AND (sess->'oauth')::jsonb ? $2",
+            [sid, state]
+        );
+        return result.rowCount === 1;
+    },
+
+    async saveDrive(userId, connection, sid, state) {
         if (!isUuid(userId)) throw new Error('saveDrive: invalid user id');
-        await pool.query(
-            `INSERT INTO drive_connections (user_id, refresh_token_enc, account_email, scope, status, connected_at)
-             VALUES ($1, $2, $3, $4, $5, $6)
+        // Claim the still-live authorization and save the connection in one statement.
+        const result = await pool.query(
+            `WITH claimed AS (
+                UPDATE user_sessions SET sess = sess::jsonb #- ARRAY['oauth',$8]
+                WHERE sid=$7 AND expire>now() AND sess->>'userId'=$1::text
+                  AND (sess->'oauth')::jsonb ? $8
+                  AND (sess->>'startedAt')::bigint > extract(epoch FROM now())*1000 - 604800000
+                RETURNING sid
+             )
+             INSERT INTO drive_connections (user_id, refresh_token_enc, account_email, scope, status, connected_at)
+             SELECT $1::uuid, $2, $3, $4, $5, $6::timestamptz FROM claimed
              ON CONFLICT (user_id) DO UPDATE SET
                  refresh_token_enc = EXCLUDED.refresh_token_enc,
                  account_email     = EXCLUDED.account_email,
@@ -233,9 +249,10 @@ const store = {
                 connection.accountEmail || null,
                 connection.scope,
                 connection.status,
-                connection.connectedAt || new Date().toISOString(),
+                connection.connectedAt || new Date().toISOString(), sid, state,
             ]
         );
+        return result.rowCount === 1;
     },
 
     async expireDrive(userId, expectedToken) {
@@ -246,13 +263,21 @@ const store = {
         return rowCount === 1;
     },
 
-    async deleteDrive(userId, expectedToken) {
-        if (!isUuid(userId)) return false;
-        const {rowCount} = await pool.query(
-            'DELETE FROM drive_connections WHERE user_id = $1 AND refresh_token_enc = $2',
-            [userId, expectedToken]
-        );
-        return rowCount === 1;
+    async disconnectDrive(userId) {
+        const client = await pool.connect();
+        try {
+            await client.query('BEGIN');
+            // Cancel pending consent in every session before removing the grant.
+            await client.query("UPDATE user_sessions SET sess=sess::jsonb - 'oauth' WHERE sess->>'userId'=$1 AND sess::jsonb ? 'oauth'", [userId]);
+            const {rows} = await client.query('DELETE FROM drive_connections WHERE user_id=$1 RETURNING refresh_token_enc', [userId]);
+            await client.query('COMMIT');
+            return rows[0]?.refresh_token_enc;
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
     },
 };
 

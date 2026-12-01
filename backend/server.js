@@ -25,7 +25,8 @@ app.use(
   helmet({
     contentSecurityPolicy: {
       useDefaults: true,
-      directives: isProduction ? {} : { 'upgrade-insecure-requests': null },
+      directives: { 'style-src': ["'self'"], 'frame-ancestors': ["'none'"],
+        ...(!isProduction && { 'upgrade-insecure-requests': null }) },
     },
   })
 );
@@ -72,7 +73,7 @@ async function start() {
   console.log(`Database ${DATABASE_NAME} is ready${applied.length ? ` (updated: ${applied.join(', ')})` : ''}`);
 
   const port = process.env.PORT || 3000;
-  const server = app.listen(port, () => console.log(`CRiB running on http://localhost:${port}`));
+  const server = app.listen(port, process.env.NODE_ENV === 'test' ? '127.0.0.1' : undefined, () => console.log(`CRiB running on http://localhost:${port}`));
   server.keepAliveTimeout = 65 * 1000;
   server.headersTimeout = 66 * 1000;
 

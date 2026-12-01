@@ -38,7 +38,15 @@ function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-const safeUrl = (url) => (typeof url === 'string' && /^https:\/\//i.test(url) ? url : null);
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && ['drive.google.com', 'docs.google.com'].includes(url.host)
+      && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 async function refreshUser() {
   try {
@@ -204,10 +212,12 @@ async function disconnectDrive(event) {
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    await api('/auth/drive/disconnect', { method: 'POST' });
-    await refreshUser();
+    const result = await api('/auth/drive/disconnect', { method: 'POST' });
+    currentUser.drive = {connected: false, status: 'not_connected'};
     resetDriveData();
-    pendingNotice = 'Google Drive was disconnected from CRiB.';
+    pendingNotice = result.revocation === 'unconfirmed'
+      ? 'Disconnected from CRiB. Google did not confirm revocation. Review access in your Google Account.'
+      : 'Google Drive was disconnected from CRiB.';
     navigate(workspaceRoute());
   } catch (error) {
     pendingNotice = error.message;
@@ -309,6 +319,13 @@ async function downloadFile(event) {
     const response = await fetch('/auth/drive/files/' + encodeURIComponent(item.id) + '/download');
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
+      if (result.error?.code === 'NOT_LOGGED_IN') {
+        currentUser = null;
+        resetDriveData();
+        pendingNotice = 'Your session ended. Please sign in again.';
+        navigate('signin');
+        return;
+      }
       throw new Error(result.error?.message || 'The file could not be downloaded.');
     }
     const contents = await response.blob();
@@ -1060,10 +1077,12 @@ async function logout() {
   }
   currentUser = null;
   resetDriveData();
+  pendingNotice = 'Signed out of CRiB.';
   navigate('landing');
 }
 
 const notices = {
+  use_existing_login: 'Use your existing CRiB sign-in method for this email.',
   signed_in: 'You are signed in with Google.',
   google_denied: 'Google sign-in was cancelled.',
   google_failed: 'Google sign-in failed. Please try again.',
