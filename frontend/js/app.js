@@ -346,8 +346,13 @@ async function disconnectDrive(event) {
 
 const routes = {
   landing: renderLanding,
-  settings: () => appShell('','Settings','',`<section class="card settings-card"><h2>Appearance</h2>${appearanceControls()}
-    <p>These preferences apply to this device.</p><a class="linkish" href="#account">Account information</a></section>`),
+  settings: () => appShell('','Settings','',`<div class="settings-groups">
+    <section><div class="settings-heading">${icon('settings')}<h2>Appearance</h2></div>
+      <p>Choose colours and spacing for this device.</p><div class="settings-fields">${appearanceControls()}</div></section>
+    <section><div class="settings-heading">${icon('user-round')}<h2>Account</h2></div>
+      <a class="settings-link" href="#account">Account information ${icon('arrow-right')}</a>
+      <a class="settings-link" href="#manage">Cloud connections ${icon('arrow-right')}</a></section>
+  </div>`),
   account: () => appShell('','Account','',`<section class="card settings-card"><h2>${esc(currentUser.name)}</h2>
     <p>${esc(currentUser.email)}</p><p>Available sign-in methods · ${[currentUser.hasPassword && 'Password',currentUser.googleLinked && 'Google'].filter(Boolean).join(', ')}</p>
     <a class="linkish" href="#manage">Manage cloud connections</a></section>`),
@@ -615,12 +620,7 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
           `).join('')}
         </nav>
 
-        <details class="profile-menu"><summary class="btn btn-light">${icon('user-round')} My profile</summary>
-          <div class="menu-panel"><strong>${esc(currentUser.name)}</strong>
-            <a href="#account">Account</a><a href="#settings">Settings</a><a href="#changelog">What's new</a>
-            <a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#help">Help &amp; feedback</a>
-            <button type="button" data-logout>Sign out</button>
-          </div></details>
+        ${profileMenu(currentUser.name)}
       </aside>
 
       <main class="app-main">

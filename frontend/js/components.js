@@ -23,7 +23,7 @@ function providerOverview(status, driveAction = '', driveDetail = '') {
 function appearanceControls() {
   const selector = (key, values) => `<label class="pref-field">${key === 'theme' ? 'Theme' : 'Interface style'}
     <select data-pref="${key}">${values.map(value =>
-      `<option value="${value}" ${preferences[key] === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
+      `<option value="${value}" ${preferences[key] === value ? 'selected' : ''}>${value[0].toUpperCase()+value.slice(1)}</option>`).join('')}</select></label>`;
   return selector('theme', ['system','light','dark']) + selector('style', ['standard','minimal']);
 }
 
@@ -117,3 +117,11 @@ function fitOpenMenus() {
 }
 window.addEventListener('resize', fitOpenMenus);
 document.addEventListener('scroll', fitOpenMenus, true);
+
+function profileMenu(name) {
+  return `<details class="profile-menu"><summary class="btn btn-light">${icon('user-round')} My profile</summary>
+    <div class="menu-panel"><strong>${esc(name)}</strong>
+      <a href="#account">Account</a><a href="#settings">Settings</a><a href="#help">Help &amp; feedback</a>
+      <button type="button" data-logout>Sign out</button>
+    </div></details>`;
+}

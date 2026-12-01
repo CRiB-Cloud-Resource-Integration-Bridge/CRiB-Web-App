@@ -205,3 +205,11 @@ select:hover { border-color:var(--primary); }
 .provider-tile.planned .provider-mark { opacity:.72; }
 .provider-tile>.btn { margin-top:.8rem; }
 .provider-tile p { overflow-wrap:anywhere; }
+.settings-groups { max-width:64rem; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:clamp(12px,2vw,28px); align-items:start; }
+.settings-groups section { padding:clamp(18px,2.4vw,36px); border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.settings-heading,.settings-link { display:flex; align-items:center; gap:12px; }
+.settings-heading h2 { margin:0; font-size:1.25rem; }
+.settings-heading .ui-icon { color:var(--primary); }
+.settings-groups p { color:var(--muted); line-height:1.5; }
+.settings-fields .pref-field,.settings-link { display:flex; justify-content:space-between; padding-block:.8rem; border-top:1px solid var(--border); }
+.settings-link { color:var(--active-ink); margin-top:.7rem; }
