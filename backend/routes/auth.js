@@ -82,48 +82,6 @@ async function publicUser(user) {
 }
 
 
-let transporter = null;
-if (env.SMTP_HOST) {
-    try {
-        transporter = require('nodemailer').createTransport({
-            host: env.SMTP_HOST,
-            port: Number(env.SMTP_PORT) || 587,
-            secure: env.SMTP_SECURE === 'true',
-            auth: env.SMTP_USER ? {user: env.SMTP_USER, pass: env.SMTP_PASS} : undefined,
-        });
-    } catch {
-        console.warn('SMTP_HOST is set but Nodemailer is not installed, email sending will not work');
-    }
-}
-
-async function sendMail(to, subject, text) {
-    if (!transporter) {
-        console.log(`[email -> console] to=${to}\nsubject: ${subject}\n${text}`);
-        return;
-    }
-    try {
-        await transporter.sendMail({from: env.MAIL_FROM, to, subject, text});
-    } catch (err) {
-        console.error(`Failed to send email to ${to}:`, err.message);
-    }
-}
-
-const sendWelcomeEmail = (user) =>
-    sendMail(
-        user.email,
-    'Your CRiB account was created successfully',
-    `Hi ${user.name},\n\nYour CRiB account was created successfully.\n\nIf you did not create this account, you can ignore this email.\n\n- The CRiB team`
-    );
-
-    const sendDriveConnectedEmail = (user, accountEmail) =>
-        sendMail(
-            user.email,
-            'Google Drive is now shared with the CRiB app',
-            `Hi ${user.name},\n\nYour Google Drive${accountEmail ? ` (${accountEmail})` : ''} is now shared with the CRiB app. CRiB can only READ your files; it cannot change or delete them.\n\nYou can disconnect Drive at any time inside CRiB, or at https://myaccount.google.com/permissions\n\n- The CRiB team`
-  );
-
-
-
 const LIMIT = Number(env.AUTH_RATE_LIMIT_MAX) || 10;
 
 const limiterAnswer = {
@@ -271,7 +229,6 @@ router.post('/register', registerLimiter, async (req, res) => {
         throw err;
     }
     await startSession(req, user.id);
-    sendWelcomeEmail(user);
     res.status(201).json({user: await publicUser(user)});
 });
 
@@ -350,7 +307,6 @@ async function singIn(req, res, flow, tokens) {
 
     const email = normalizeEmail(profile.email);
     let user = await store.findByGoogleId(profile.sub);
-    let isNew = false;
 
     if (!user) {
         const mail = await store.findByEmail(email);
@@ -362,17 +318,15 @@ async function singIn(req, res, flow, tokens) {
         } else {
             const name = (profile.name || email.split('@')[0]).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 80) || 'CRiB user';
             user = await store.createUser({email, name, googleId: profile.sub});
-            isNew = true;
         }
     }
 
     await startSession(req, user.id);
-    if (isNew) sendWelcomeEmail(user);
     return google.finish(res, 'signed_in', 'dashboard');
 }
 
 
-const drive = createDriveConnection({store, requireLogin, sendDriveConnectedEmail, fail, HttpError, oauthLimiter});
+const drive = createDriveConnection({store, requireLogin, fail, HttpError, oauthLimiter});
 router.use('/drive', drive.router);
 
 

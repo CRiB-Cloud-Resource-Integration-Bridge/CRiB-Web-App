@@ -238,9 +238,21 @@ const store = {
         );
     },
 
-    async deleteDrive(userId) {
-        if (!isUuid(userId)) return;
-        await pool.query('DELETE FROM drive_connections WHERE user_id = $1', [userId]);
+    async expireDrive(userId, expectedToken) {
+        const {rowCount} = await pool.query(
+            "UPDATE drive_connections SET status = 'expired', updated_at = now() WHERE user_id = $1 AND refresh_token_enc = $2",
+            [userId, expectedToken]
+        );
+        return rowCount === 1;
+    },
+
+    async deleteDrive(userId, expectedToken) {
+        if (!isUuid(userId)) return false;
+        const {rowCount} = await pool.query(
+            'DELETE FROM drive_connections WHERE user_id = $1 AND refresh_token_enc = $2',
+            [userId, expectedToken]
+        );
+        return rowCount === 1;
     },
 };
 

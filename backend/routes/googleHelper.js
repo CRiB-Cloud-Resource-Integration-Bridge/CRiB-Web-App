@@ -86,7 +86,7 @@ async function googleFetch(url, options = {}, timeout = 10000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
-        return await fetch(url, {...options, signal: controller.signal});
+        return await fetch(url, {...options, signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal});
     } finally {
         clearTimeout(timer);
     }

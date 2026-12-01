@@ -51,7 +51,7 @@ if (process.env.SHOW_IP === '1') {
   });
 }
 
-app.use(express.static(path.join(__dirname, '..', 'prototype')));
+app.use(express.static(path.join(__dirname, '..', 'frontend')));
 
 app.use(
   session({
