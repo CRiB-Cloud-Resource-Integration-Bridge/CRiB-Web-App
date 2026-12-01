@@ -13,3 +13,4 @@
 - Added local Lucide icons, a searchable synthetic Design Lab and an unlinked visual route map.
 - Replaced fixed workspace canvas sizing with fluid layout and compact navigation.
 - Added connection-state cards, task-focused dashboard, draft policies and public feedback.
+- Added file navigation history, item actions, metadata lookup and compact details.

@@ -112,6 +112,8 @@ const files = {
 const overview = { request: 0, status: 'idle', items: [], more: false, error: null };
 
 function resetDriveData() {
+  locationRevision++; restoredLocation = ''; lastFileStep = 0;
+  for (const key of filterKeys) files[key] = '';
   files.request += 1;
   overview.request += 1;
   Object.assign(files, { status: 'idle', path: [ROOT], query: '', kind: '', items: [], nextPageToken: null, loadingMore: false, error: null, selected: null, selectedWhere: '' });
@@ -182,30 +184,114 @@ function renderDriveResult() {
   if (filterFocused) document.querySelector('[data-kind]')?.focus();
 }
 
+let restoredLocation = '';
+let locationRevision = 0;
+let lastFileStep = 0;
+const filterKeys = ['kind', 'mime', 'after', 'before', 'sort'];
+
+function fileLocation(itemId = '') {
+  const params = new URLSearchParams();
+  files.path.filter(part => part.id !== 'root').forEach(part => params.append('folder', part.id));
+  if (files.query) params.set('q', files.query);
+  for (const key of filterKeys) if (files[key]) params.set(key, files[key]);
+  if (itemId) params.set('item', itemId);
+  return '#' + (itemId ? 'details' : 'files') + (params.size ? '?' + params : '');
+}
+
+function enterLocation(hash) {
+  if (location.hash !== hash) {
+    const previous = history.state?.owner === currentUser.id ? history.state.step : undefined;
+    const step = previous === undefined ? 0 : previous + 1;
+    lastFileStep = step;
+    history.pushState({owner: currentUser.id, step}, '', hash);
+  }
+  restoredLocation = '';
+  syncLocation();
+}
+
 function browse(path, query = '') {
-  files.request += 1;
   files.path = path;
   files.query = query;
-  files.items = [];
-  files.nextPageToken = null;
-  files.loadingMore = false;
-  files.status = 'idle';
-  navigate('files');
+  enterLocation(fileLocation());
+}
+
+function showDetails(item) {
+  files.selected = item;
+  enterLocation(fileLocation(item.id));
 }
 
 function openItem(id) {
-  const item = files.items.concat(overview.items).find((entry) => entry.id === id);
+  const item = files.items.concat(overview.items).find(entry => entry.id === id);
   if (!item) return;
-  const fromDashboard = currentRoute() === 'dashboard';
-  if (item.kind === 'folder') {
-    const start = fromDashboard || files.query ? [ROOT] : files.path;
-    browse(start.concat({ id: item.id, name: item.name }));
-  } else {
-    files.selected = item;
-    files.selectedFromDashboard = fromDashboard;
-    files.selectedWhere = fromDashboard ? ROOT.name : files.query ? 'Found by search' : files.path[files.path.length - 1].name;
-    navigate('details');
+  if (currentRoute() === 'dashboard') {
+    files.path = [ROOT]; files.query = '';
+    for (const key of filterKeys) files[key] = '';
   }
+  if (item.kind === 'folder') {
+    browse((files.query ? [] : files.path).concat({id: item.id, name: item.name}));
+  } else showDetails(item);
+}
+
+async function syncLocation() {
+  const revision = ++locationRevision;
+  if (!currentUser || !['files','details'].includes(currentRoute()) || !currentUser.drive.connected) {
+    restoredLocation = '';
+    return render();
+  }
+  if (history.state?.owner && history.state.owner !== currentUser.id) {
+    history.replaceState(null, '', '#files');
+  }
+  if (restoredLocation === location.hash) return render();
+  restoredLocation = location.hash;
+  if (!history.state?.owner) {
+    lastFileStep = 0;
+    history.replaceState({owner: currentUser.id, step: 0}, '');
+  }
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  const ids = params.getAll('folder');
+  const known = files.path.concat(files.items, overview.items);
+  files.path = [ROOT, ...ids.map(id => ({id, name: known.find(entry => entry.id === id)?.name || 'Folder'}))];
+  files.query = (params.get('q') || '').slice(0,100);
+  for (const key of filterKeys) files[key] = params.get(key) || '';
+  files.request++;
+  files.items = []; files.nextPageToken = null; files.loadingMore = false; files.status = 'idle';
+  const id = params.get('item');
+  if (currentRoute() === 'details' && !id) { history.replaceState(null,'',fileLocation()); return syncLocation(); }
+  if (id && files.selected?.id !== id) {
+    app.innerHTML = appShell('My files','File details','','<p role="status">Loading resource…</p>');
+    bindActions();
+    try {
+      const item = await api('/auth/drive/items/' + encodeURIComponent(id));
+      if (revision !== locationRevision) return;
+      files.selected = item;
+    } catch (error) {
+      if (revision !== locationRevision || !currentUser) return;
+      pendingNotice = error.message;
+      history.replaceState(null, '', fileLocation()); return syncLocation();
+    }
+  }
+  if (revision !== locationRevision) return;
+  render();
+  for (const part of files.path.slice(1)) {
+    if (known.some(entry => entry.id === part.id && entry.name !== 'Folder')) continue;
+    try {
+      const meta = await api('/auth/drive/items/' + encodeURIComponent(part.id));
+      if (revision !== locationRevision) return;
+      part.name = meta.name;
+    } catch { break; }
+  }
+  if (revision === locationRevision && ids.length) renderDriveResult();
+}
+
+function locationToolbar() {
+  const step = history.state?.step || 0;
+  const control = (label, glyph, attr, disabled) => `<button class="btn btn-light" type="button" ${attr} aria-label="${label}" title="${label}" ${disabled ? 'disabled' : ''}>${icon(glyph)}</button>`;
+  return `<nav class="file-trail" aria-label="File navigation">
+    ${control('Back','arrow-left','data-history="-1"',!step)}
+    ${control('Forward','arrow-right','data-history="1"',step >= lastFileStep)}
+    ${control('Up one level','arrow-up','data-parent',files.path.length < 2 && !files.selected?.parentId)}
+    ${files.path.map((part,index) => `<a href="#files" data-crumb="${index}">${esc(part.name)}</a>`).join('<span aria-hidden="true">/</span>')}
+    </nav>`;
 }
 
 async function disconnectDrive(event) {
@@ -248,12 +334,13 @@ const routes = {
 const publicRoutes = ['landing', 'signin', 'signup', 'changelog', 'privacy','terms','help'];
 
 function navigate(route) {
+  if (route === 'files' && currentUser?.drive.connected) return enterLocation(fileLocation());
   if (currentRoute() === route) render();
   else window.location.hash = route;
 }
 
 function currentRoute() {
-  return window.location.hash.replace('#', '') || 'landing';
+  return window.location.hash.slice(1).split('?')[0] || 'landing';
 }
 
 function workspaceRoute() {
@@ -316,9 +403,9 @@ function drawNotice(route) {
   });
 }
 
-async function downloadFile(event) {
+async function downloadFile(event, item = files.selected) {
   const button = event.currentTarget;
-  const item = files.selected;
+  const owner = currentUser?.id;
   button.disabled = true;
   try {
     const response = await fetch('/auth/drive/files/' + encodeURIComponent(item.id) + '/download');
@@ -334,7 +421,7 @@ async function downloadFile(event) {
       throw new Error(result.error?.message || 'The file could not be downloaded.');
     }
     const contents = await response.blob();
-    if (!currentUser || files.selected !== item) return;
+    if (currentUser?.id !== owner) return;
     const url = URL.createObjectURL(contents);
     const link = document.createElement('a');
     link.href = url;
@@ -350,6 +437,16 @@ async function downloadFile(event) {
 }
 
 function bindActions() {
+  const findItem = id => files.items.concat(overview.items).find(entry => entry.id === id);
+  document.querySelectorAll('[data-history]').forEach(el => el.onclick = () => history.go(Number(el.dataset.history)));
+  document.querySelector('[data-parent]')?.addEventListener('click', () => browse(files.path.slice(0,-1).length ? files.path.slice(0,-1) : [ROOT]));
+  document.querySelectorAll('[data-inspect]').forEach(el => el.onclick = () => showDetails(findItem(el.dataset.inspect)));
+  document.querySelectorAll('[data-row-download]').forEach(el => el.onclick = event => downloadFile(event,findItem(el.dataset.rowDownload)));
+  document.querySelectorAll('[data-copy]').forEach(el => el.onclick = async () => {
+    try { await navigator.clipboard.writeText(safeUrl(findItem(el.dataset.copy).openUrl)); pendingNotice = 'Provider link copied.'; }
+    catch { pendingNotice = 'Could not copy the provider link.'; }
+    el.closest('details').open = false; drawNotice(currentRoute());
+  });
   const toggle = document.querySelector('[data-nav]');
   toggle?.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')));
   document.querySelector('[data-download]')?.addEventListener('click', downloadFile);
@@ -502,19 +599,20 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
 function fileTable(items) {
   return `
     <div class="table">
-      <div class="table-row table-head">
-        <div>NAME</div><div>TYPE</div><div>PROVIDER</div><div>MODIFIED</div><div></div>
-      </div>
-      ${items.map((item) => {
-        const [typeName, badge] = typeInfo(item);
-        return `
-        <a class="table-row" href="#files" data-open-item="${esc(item.id)}">
-          <div class="file-cell"><span class="file-badge ${item.kind === 'folder' ? 'folder' : ''}">${badge}</span><span>${esc(item.name)}</span></div>
-          <div class="muted">${esc(typeName)}</div>
-          <div class="muted">Google Drive</div>
-          <div class="muted">${esc(formatDate(item.modifiedAt))}</div>
-          <div class="row-action muted">•••</div>
-        </a>`;
+      <div class="table-row table-head"><div>Name</div><div>Type</div><div>Modified</div><div>Actions</div></div>
+      ${items.map(item => {
+        const [typeName] = typeInfo(item);
+        const id = esc(item.id);
+        const url = safeUrl(item.openUrl);
+        return `<div class="table-row resource-row">
+          <a class="file-cell" href="#files" data-open-item="${id}">${icon(item.kind === 'folder' ? 'folder' : 'file')}<span>${esc(item.name)}</span></a>
+          <div class="muted">${esc(typeName)}</div><div class="muted">${esc(formatDate(item.modifiedAt))}</div>
+          <details class="action-menu"><summary aria-label="Actions for ${esc(item.name)}">${icon('ellipsis')}</summary>
+            <div class="menu-panel"><button data-inspect="${id}">Details</button>
+              ${item.kind === 'folder' ? `<button data-open-item="${id}">Open folder</button>` : ''}
+              ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Drive</a><button data-copy="${id}">Copy provider link</button>` : ''}
+              ${item.canDownload ? `<button data-row-download="${id}">Download file</button>` : ''}
+            </div></details></div>`;
       }).join('')}
     </div>
   `;
@@ -885,12 +983,6 @@ function renderFiles() {
   const folder = files.path[files.path.length - 1];
   const searching = files.query !== '';
 
-  const crumbs = files.path
-    .map((part, index) => (index === files.path.length - 1 && !searching
-      ? tag(esc(part.name), 'violet')
-      : `<a class="tag" href="#files" data-crumb="${index}">${esc(part.name)}</a>`))
-    .join('');
-
   let list;
   if (busy) list = loadingTable();
   else if (files.status === 'error') list = problemCard(files.error, 'files');
@@ -910,16 +1002,16 @@ function renderFiles() {
   }
 
   const body = `
+    ${locationToolbar()}
     <div class="toolbar">
-      ${tag('Provider: Google Drive')}
       <label for="resource-kind">Type</label>
       <select class="search-box" id="resource-kind" data-kind>
         ${[['', 'All resources'], ['file', 'Files'], ['folder', 'Folders']].map(([value, name]) =>
           `<option value="${value}" ${files.kind === value ? 'selected' : ''}>${name}</option>`).join('')}
       </select>
-      ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : crumbs}
+      ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : ''}
       <div class="toolbar-spacer"></div>
-      ${!searching && files.path.length > 1 ? `<a class="btn btn-light" href="#files" data-crumb="${files.path.length - 2}">Up one level</a>` : ''}
+
     </div>
 
     ${list}
@@ -927,7 +1019,7 @@ function renderFiles() {
 
   const title = searching ? 'Search results' : files.path.length > 1 ? esc(folder.name) : 'Browse files';
   const subtitle = searching ? `Google Drive · results for “${esc(files.query)}”` : 'Google Drive · view your files and folders through the CRiB interface.';
-  return appShell('My files', title, subtitle, body, button('Connected providers', 'manage', 'light'), 'Search files and folders', files.query);
+  return appShell('My files', title, subtitle, body, '', 'Search files and folders', files.query);
 }
 
 function renderFileDetails() {
@@ -940,19 +1032,12 @@ function renderFileDetails() {
     ['Type', typeName],
     ['Modified', formatDate(item.modifiedAt)],
     ['Size', formatSize(item.size)],
-    ['Location', files.selectedWhere],
+    ['Location', files.query ? 'Search result · parent not displayed' : files.path.at(-1).name],
   ];
 
   const body = `
-    <div class="detail-layout">
-      <div class="card preview-card">
-        <div class="preview-file-icon">${badge}</div>
-        <h2>${esc(item.name)}</h2>
-        <p>A preview is not part of this version. Open the file in Google Drive to see its content.</p>
-      </div>
-
-      <aside class="card detail-panel">
-        <div class="detail-head"><h3>File details</h3>${tag('Available', 'success')}</div>
+    ${locationToolbar()}
+    <div><aside class="card detail-panel">
         <div class="detail-list">
           ${detailRows.map(([key, value]) => `<div class="detail-row"><span>${key}</span><strong>${esc(value)}</strong></div>`).join('')}
         </div>
@@ -963,13 +1048,13 @@ function renderFileDetails() {
           ${item.canDownload
             ? `<button class="btn btn-light" type="button" data-download>Download file</button>`
             : '<span class="muted">Download unavailable in CRiB</span>'}
-          ${files.selectedFromDashboard ? button('Back to dashboard', 'dashboard', 'light') : button('Back to files', 'files', 'light')}
+          ${button('Back to files', 'files', 'light')}
         </div>
       </aside>
     </div>
   `;
 
-  return appShell('My files', 'File details', 'Review the selected resource and its provider before taking an action.', body);
+  return appShell('My files', esc(item.name), '', body);
 }
 
 function renderProviderManagement() {
@@ -1101,8 +1186,8 @@ async function start() {
     if (error.code !== 'NOT_LOGGED_IN') pendingNotice = error.message;
   }
   handleNotice();
-  render();
+  syncLocation();
 }
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', syncLocation);
 window.addEventListener('DOMContentLoaded', start);

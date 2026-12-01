@@ -16,6 +16,21 @@ function canDownload(item) {
         && Number(item.size) <= MAX_DOWNLOAD_BYTES;
 }
 
+const META_FIELDS = 'id,name,mimeType,size,modifiedTime,webViewLink,parents,capabilities(canDownload)';
+function resource(f) {
+    return {
+        id: f.id,
+        name: f.name,
+        kind: f.mimeType === FOLDER_MIME ? 'folder' : 'file',
+        mimeType: f.mimeType,
+        size: f.size ? Number(f.size) : null,
+        modifiedAt: f.modifiedTime || null,
+        openUrl: f.webViewLink || null,
+        canDownload: canDownload(f),
+                    parentId: f.parents?.[0] || null,
+    };
+}
+
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 
 const escapeDriveText = (text) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -175,7 +190,7 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         const where = q !== undefined ? `name contains '${escapeDriveText(q)}'` : `'${folderId}' in parents`;
         const query = {
             q: `${where} and trashed = false${kind ? ` and mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'` : ''}`,
-            fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,capabilities(canDownload))',
+            fields: `nextPageToken,files(${META_FIELDS})`,
             pageSize: '50',
             orderBy: 'folder,name',
         };
@@ -185,18 +200,16 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
 
         const data = await driveGet(req.user.id, '/files', query);
         res.json({
-            items: (data.files || []).map((f) => ({
-                id: f.id,
-                name: f.name,
-                kind: f.mimeType === FOLDER_MIME ? 'folder' : 'file',
-                mimeType: f.mimeType,
-                size: f.size ? Number(f.size) : null,
-                modifiedAt: f.modifiedTime || null,
-                openUrl: f.webViewLink || null,
-                canDownload: canDownload(f),
-            })),
+            items: (data.files || []).map(resource),
             nextPageToken: data.nextPageToken || null,
         });
+    });
+
+    router.get('/items/:id', requireLogin, async (req, res) => {
+        if (!/^[A-Za-z0-9_-]{1,200}$/.test(req.params.id)) return fail(res, 400, 'INVALID_FILE', 'Invalid resource.');
+        const item = await driveGet(req.user.id, '/files/' + req.params.id, {fields: META_FIELDS + ',trashed'}, {resource: true});
+        if (item.trashed) return fail(res, 404, 'FILE_NOT_FOUND', 'Resource unavailable.');
+        res.json(resource(item));
     });
 
     let activeDownloads = 0;

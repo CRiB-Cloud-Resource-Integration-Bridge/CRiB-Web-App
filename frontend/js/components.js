@@ -45,3 +45,15 @@ document.addEventListener('change', event => {
     try { localStorage.setItem('crib.' + key, preferences[key]); } catch {}
   }
 });
+
+function dismissMenus(keep, returnFocus) {
+  document.querySelectorAll('details.action-menu[open],details.profile-menu[open]').forEach(menu => {
+    if (menu === keep) return;
+    menu.open = false;
+    if (returnFocus) menu.querySelector('summary').focus();
+  });
+}
+document.addEventListener('click', event => dismissMenus(event.target.closest('details'), false));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') dismissMenus(null, true);
+});
