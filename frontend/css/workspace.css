@@ -229,3 +229,15 @@ select:hover { border-color:var(--primary); }
   .app-shell .stat-card { min-height:0; padding-block:12px; }
   .app-shell .provider-tile { padding:12px; }
 }
+[data-theme] .table.grid-view { background:transparent; }
+@media(max-width:900px) {
+  .app-shell .sidebar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  .sidebar>.brand { grid-area:1/1; }
+  .sidebar>.nav-toggle { grid-area:1/2; margin:0; align-self:center; padding-inline:9px; }
+  .sidebar>.profile-menu { grid-area:1/3; }
+  .sidebar>.profile-menu summary { padding-inline:9px; }
+  .sidebar>.sidebar-nav { grid-column:1/-1; }
+}
+@media(forced-colors:active) {
+  .toolbar select, select[data-pref], #review select { appearance:auto; }
+}

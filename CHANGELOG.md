@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.3 · 1 December 2026
+
+- Kept desktop navigation, profile, search and footer visible while the content pane scrolls. Restored dark registration contrast.
+- Grouped folders before files across Drive pages. Simplified list/grid controls and added file sizes, rounded tables and decimal units.
+- Unified provider marks and connection states, simplified profile and settings, and reworked the public landing page.
+- Replaced the text sitemap with a zoomable route graph and expanded the synthetic Design Lab.
+
 ## 0.1.0-alpha.2 · 1 December 2026
 
 - Added local Lucide icons, a searchable synthetic Design Lab and an unlinked visual route map.

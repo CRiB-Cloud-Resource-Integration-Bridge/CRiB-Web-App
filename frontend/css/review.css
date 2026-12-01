@@ -31,3 +31,8 @@
 .sample-body .global-footer { padding-inline:0; }
 #review .sample-body .provider-list { grid-template-columns:1fr; }
 #review .sample-body .table.grid-view { grid-template-columns:minmax(0,1fr); }
+/* Flow independent samples down columns so tall menus and catalogues do not
+   reserve empty vertical space beside a single-button example. */
+.lab-grid { display:block; columns:20rem; column-gap:1rem; }
+.lab-grid>.sample { display:inline-block; width:100%; break-inside:avoid; margin-bottom:1rem; }
+.lab-grid>.sample[hidden] { display:none; }

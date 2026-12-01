@@ -145,4 +145,3 @@ function footer(version) {
   return `<footer class="global-footer"><span>CRiB · ${esc(version)}</span><nav aria-label="Footer">
     <a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a><a href="#changelog">Changelog</a><a href="#help">Help &amp; feedback</a></nav></footer>`;
 }
-

@@ -70,7 +70,7 @@ function renderSitemap(host) {
     svg.querySelectorAll('[data-node]').forEach(n => n.setAttribute('aria-pressed',String(n.dataset.node===id)));
     if (id) {
       const links = (edges[id] || []).map(to=>nodes.get(to).label);
-      host.querySelector('#node-info').textContent = nodes.get(id).label + ' · ' + (links.join(' → ') || nodes.get(id).group);
+      host.querySelector('#node-info').textContent = nodes.get(id).label + ' · ' + (links.length ? 'Leads to ' + links.join(', ') : nodes.get(id).group);
     }
   }
   host.onclick = e => {

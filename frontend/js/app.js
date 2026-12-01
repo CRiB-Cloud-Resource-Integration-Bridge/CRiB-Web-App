@@ -9,7 +9,7 @@ let currentUser = null;
 let pendingNotice = null;
 let shownNotice = null;
 
-const RELEASE = '0.1.0-alpha.2';
+const RELEASE = '0.1.0-alpha.3';
 let labels = {};
 let buildCommit = null;
 const notifications = document.querySelector('#notifications');
@@ -693,9 +693,9 @@ function renderChangelog() {
           <h2>${RELEASE}</h2>
           <p>1 December 2026 · Build ${esc(buildCommit || 'unavailable')}</p>
           <ul>
-            <li>Added adaptive navigation, account settings and device appearance preferences.</li>
-            <li>Added back and forward navigation, row actions, storage usage, date and format filters, and sorting.</li>
-            <li>Google sign-in and Drive use the existing read-only integration.</li>
+            <li>Desktop file lists scroll while search, profile and footer stay in view.</li>
+            <li>Folders appear first by default. File rows show sizes and offer separate actions in list and grid views.</li>
+            <li>Improved dark-mode contrast, provider identification, settings and public pages.</li>
           </ul>
         </section>
       </main>

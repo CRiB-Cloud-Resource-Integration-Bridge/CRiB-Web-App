@@ -16,8 +16,7 @@ const catalogue = [
   ['UI-009-A','Navigation','Compact navigation','current','<details><summary class="btn btn-light">'+icon('menu')+' Menu</summary><button class="btn btn-light" data-demo>My files</button></details>'],
   ['TXT-001-C','Feedback','Alpha 1 overview label','retired','<p>Workspace view · Unified</p>'],
   ['UI-008-A','Typography','Heading and supporting label','current','<h3>Cloud connections</h3><p class="muted">Google Drive · Read-only</p>'],
-  ['PAGE-003-A','Layout','Narrow file name','current','<div class="sample-file">'+icon('file')+' Quarterly planning · 資料 · revised.txt</div>']
-,
+  ['PAGE-003-A','Layout','Narrow file name','current','<div class="sample-file">'+icon('file')+' Quarterly planning · 資料 · revised.txt</div>'],
   ['BRAND-001-A','Branding','CRiB wordmark','current',brand()],
   ['ICON-001-A','Branding','Workspace actions','current',['folder','file','cloud','settings','search','ellipsis'].map(icon).join(' ')],
   ['BTN-002-A','Controls','Provider actions','current','<button class="btn btn-light" data-demo>Browse files</button> <button class="btn btn-danger" data-demo>Disconnect</button>'],
