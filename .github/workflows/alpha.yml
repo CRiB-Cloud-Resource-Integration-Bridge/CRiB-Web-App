@@ -1,0 +1,51 @@
+name: Alpha regression tests
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/alpha.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: cribDB
+          POSTGRES_PASSWORD: local-fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:local-fixture@127.0.0.1:5432/cribDB
+      PORT: 18402
+      FRONTEND_URL: http://127.0.0.1:18402
+      GOOGLE_REDIRECT_URI: http://127.0.0.1:18402/auth/google/callback
+      GOOGLE_CLIENT_ID: fixture
+      GOOGLE_CLIENT_SECRET: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: |
+          export SESSION_SECRET="$(openssl rand -hex 32)" TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          node --require ./test/google-fixture.js server.js > "$RUNNER_TEMP/crib.log" 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18402/readyz
+          npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python test/browser_journey.py

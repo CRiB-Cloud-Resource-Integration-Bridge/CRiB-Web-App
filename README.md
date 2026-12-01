@@ -1,21 +1,25 @@
 # CRiB Web App
 
-This repository currently contains the CRiB Assessment 1 prototype together with the existing project scaffold for the later web application.
+Cloud Resource Integration Bridge for COMP-2002. The Assessment 2 alpha combines the existing Node.js application and PostgreSQL storage with the original CRiB interface, adjusted for desktop and mobile.
 
-## Current prototype
+- `backend/` serves the workspace and API. PostgreSQL holds CRiB accounts, sessions and encrypted Drive authorization.
+- `frontend/` contains the working workspace, including the release identifier and changelog.
+- `prototype/` contains the original [Assessment 1 prototype](https://crib-cloud-resource-integration-bridge.github.io/CRiB-Web-App/) served by GitHub Pages.
 
-The interface was first designed in Penpot. The version in [`prototype/`](prototype/) is the interactive HTML/CSS/JavaScript recreation of that design, built so the user flow can be tested directly in a browser.
+The workspace supports CRiB accounts, Google sign-in, read-only Drive connections, folders, name search, file/folder filtering, pagination, resource details and permitted binary downloads up to 20 MB. CRiB does not persist cloud files, cloud file metadata, thumbnails or activity history. Google-native documents can be opened in Google when a provider link is available.
 
-It currently uses sample data and a simulated Google Drive connection. No real provider login, OAuth flow, or cloud API is connected yet.
+## Run locally
 
-**Live prototype:** https://crib-cloud-resource-integration-bridge.github.io/CRiB-Web-App/
+Use Node.js 22 or later and PostgreSQL 17 or a compatible version. Create a disposable database named `cribDB` for local checks. Never use the production Neon database for tests.
 
-For now, the prototype is hosted with GitHub Pages for review and testing. The hosting platform for the later working application will be discussed and chosen by the team.
+From `backend/`, run `npm ci`. Set `DATABASE_URL`, `SESSION_SECRET`, and `TOKEN_ENCRYPTION_KEY` privately. Generate an independent 32-byte base64 encryption key for local use with `node -p "require('node:crypto').randomBytes(32).toString('base64')"`. Use a separate random session secret. Keep both keys stable for an existing database. Set `FRONTEND_URL` to the origin you will open in the browser.
 
-## Repository notes
+Start the server with `npm start` and open the configured origin. `/healthz` checks the process and `/readyz` checks PostgreSQL. Google sign-in and Drive require the existing `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` configuration. For an isolated fixture setup and release checks, see [Alpha release verification](docs/ALPHA-VERIFICATION.md).
 
-- `prototype/` — current interactive prototype
-- `docs/` — project documentation and working documents
-- the existing application scaffold in the repository root is being kept for later implementation
+Production uses Render Free for Node.js, Neon Free for PostgreSQL, and Google Cloud for OAuth. Keep the existing Render root, start command, environment settings, and callback URL when reviewing the alpha. Deployment remains a separate maintainer action.
 
-To preview the prototype locally, open `prototype/index.html` in a browser.
+[Windows PowerShell demo and tests](docs/WINDOWS.md) · [Architecture](docs/ARCHITECTURE.md) · [Approval, deployment and rollback](docs/CUTOVER.md) · [Roadmap and transfer investigation](docs/ROADMAP.md)
+
+### Assessment 2 server-side technology note (draft)
+
+CRiB uses Node.js and Express to serve the interface and handle account, authorization and file requests. PostgreSQL stores account records, password hashes, sessions and encrypted Google Drive grants. When a user opens a folder or searches for a filename, Express checks the session and requests the permitted resources from Google Drive. The browser builds its list from that response. File names, folder structures and file contents stay out of the application database. A request to download a file triggers a fresh permission and size check before Express returns the attachment. Shared JavaScript views render navigation, provider cards and resource rows across the workspace, replacing the manual work of maintaining separate pages for each folder or file. The same routes run locally with a simulated Google provider for repeatable testing. Render hosts the Node.js service and Neon provides PostgreSQL. Review this draft against the Canvas rubric and disclose AI assistance in the submission.

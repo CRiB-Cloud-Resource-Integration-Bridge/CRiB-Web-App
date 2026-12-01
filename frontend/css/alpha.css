@@ -1,0 +1,79 @@
+/* Responsive adjustments for the existing CRiB design. */
+html, #app { min-width: 0; }
+:focus-visible { outline: 3px solid #474bd4; outline-offset: 3px; }
+.btn-primary { background: #5054d9; }
+.workspace-search { display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; }
+.workspace-search .search-box { width: min(100%, 620px); min-width: 0; }
+.profile-copy, .page-head, .file-cell, .detail-row, .preview-card, .provider-row-copy { overflow-wrap: anywhere; }
+.profile-avatar, .file-badge, .provider-icon { flex-shrink: 0; }
+.table-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 24px; gap: 8px; }
+.toolbar, .detail-actions, .provider-row { flex-wrap: wrap; }
+.toolbar .tag { white-space: normal; overflow-wrap: anywhere; }
+.toolbar select { width: auto; font: inherit; }
+.provider-row summary { cursor: pointer; }
+.provider-row details button { margin: 8px 0 0; }
+.release-card { padding: 20px; }
+.release-card li + li { margin-top: 8px; }
+.app-notice {
+  position: fixed;
+  inset: auto 16px 16px;
+  width: fit-content;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0 auto;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #17181d;
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.error-title { margin: 14px 0 0; }
+.error-copy { line-height: 1.6; }
+.error-actions { margin-top: 20px; }
+.authz-icon { width: 58px; height: 58px; border-radius: 18px; }
+.authz-heading { margin: 0; }
+.authz-copy { margin-top: 24px; }
+.stat-text { font-size: 22px; }
+.provider-hero .provider-eyebrow { color: #bfc0ff; }
+.compact-empty { min-height: 300px; }
+.load-more { margin-top: 16px; text-align: center; }
+.disconnect-card { border-color: #e9d1d4; }
+
+@media (max-width: 1050px) {
+  .landing-nav { padding-inline: 24px; }
+  .landing-main.landing-main-v2 { grid-template-columns: 1fr; padding: 30px 24px; }
+  .app-shell { grid-template-columns: 184px minmax(0, 1fr); }
+  .detail-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 740px) {
+  body { padding: 8px; }
+  #app { width: 100%; }
+  .screen, .app-shell { min-height: calc(100vh - 16px); border-radius: 16px; }
+  .landing-nav { height: auto; padding: 14px; flex-wrap: wrap; gap: 12px; }
+  .landing-actions, .hero-actions, .purpose-panel-head, .authz-actions { flex-wrap: wrap; }
+  .landing-main.landing-main-v2 { padding: 24px 14px; }
+  .hero-copy h1 { font-size: clamp(36px, 9vw, 58px); }
+  .purpose-grid, .provider-grid, .stats-grid { grid-template-columns: 1fr; }
+  .auth-layout, .app-shell { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+  .auth-left, .auth-right { padding: 20px 16px; }
+  .auth-form { margin: 28px auto; }
+  .auth-content h2 { font-size: 34px; }
+  .sidebar { padding: 12px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar-nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+  .nav-item { padding-inline: 8px; }
+  .sidebar > .btn { align-self: start; margin-top: 8px; }
+  .topbar { height: auto; padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  .workspace-search { flex-basis: 100%; }
+  .content { padding: 16px 12px 24px; }
+  .page-head { flex-wrap: wrap; min-height: 0; }
+  .page-head h1 { font-size: 27px; }
+  .authz-wrap { padding: 12px; }
+  .authz-card { width: 100%; min-width: 0; padding: 16px; }
+  .authz-head { flex-wrap: wrap; gap: 8px; }
+  .table-row { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr); padding-inline: 8px; gap: 6px; }
+  .table-row > :nth-child(3), .table-row > :nth-child(5) { display: none; }
+  .file-cell { gap: 4px; }
+  .file-badge { width: 25px; height: 26px; font-size: 7px; }
+}
