@@ -49,6 +49,23 @@ def run(browser):
     capture(page,"dashboard-desktop-standard-light")
     expect(page.get_by_text("Less than 10% of Google account storage is available.")).to_be_visible()
     expect(page.get_by_label("1 active account")).to_have_count(1)
+    requests = []
+    def record_drive(request):
+        if "/auth/drive/" in request.url:
+            requests.append(request.url)
+    page.on("request", record_drive)
+    for width,height in [(1280,600), (1920,1080), (1024,500), (1440,900)]:
+        page.set_viewport_size({"width":width, "height":height})
+        pane = page.locator(".app-main .content")
+        pane.evaluate("e => e.scrollTop = e.scrollHeight")
+        if height == 500:
+            assert pane.evaluate("e => e.scrollTop > 0")
+        for selector in (".topbar", ".profile-menu summary", ".global-footer"):
+            rect = page.locator(selector).bounding_box()
+            assert 0 <= rect["y"] and rect["y"] + rect["height"] <= height
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1")
+    assert not requests, requests
+    page.remove_listener("request", record_drive)
     for width,height in SIZES:
         page.set_viewport_size({"width":width,"height":height})
         for screen in ("dashboard","files","settings","account","manage","providers","authorize","privacy","help","changelog","landing"):

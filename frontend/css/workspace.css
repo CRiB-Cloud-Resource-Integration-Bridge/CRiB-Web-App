@@ -114,3 +114,27 @@ select { padding:8px; border-radius:8px; border:1px solid var(--border); backgro
 #review dialog::backdrop { background:rgb(24 22 36 / .45); }
 #review .map .resource-row { grid-template-columns:minmax(0,1fr) auto; gap:.3rem; }
 #review .map .resource-row .file-cell { grid-column:1/-1; }
+
+/* The authenticated desktop shell owns the viewport. Only its document pane scrolls. */
+@media (min-width:901px) {
+  .screen.app-shell {
+    height:calc(100dvh - clamp(16px,2vw,32px));
+    min-height:0;
+    grid-template-rows:minmax(0,1fr);
+  }
+  .app-shell .app-main {
+    min-height:0;
+    display:grid;
+    grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  .app-shell .content { min-height:0; overflow:auto; scrollbar-gutter:stable; }
+  .app-shell .topbar { height:clamp(54px,8dvh,78px); border-top-right-radius:inherit; }
+  .app-shell .app-main { border-radius:0 24px 24px 0; }
+  .app-shell .sidebar { min-height:0; overflow-y:auto; }
+  .app-shell .global-footer { padding-block:clamp(8px,1.8dvh,16px); }
+  .profile-menu .menu-panel { max-height:calc(100dvh - 110px); overflow:auto; }
+}
+@media (max-width:900px) {
+  .app-shell .sidebar { position:sticky; top:0; z-index:8; align-self:start; background:var(--surface); }
+  .app-shell .profile-menu .menu-panel { max-height:60dvh; overflow:auto; }
+}
