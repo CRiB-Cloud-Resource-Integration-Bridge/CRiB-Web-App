@@ -765,6 +765,11 @@ function renderLanding() {
           ${providerOverview(currentUser?.drive.status || 'not_connected')}
         </div>
       </section>
+      <section class="about-crib" aria-labelledby="about-title">
+        <div><h2 id="about-title">About CRiB</h2><p>CRiB connects your workspace to the files you already keep in Google Drive.</p></div>
+        <div>${icon('cloud')}<h3>Connect your storage</h3><p>Sign in to CRiB, then choose the Google account that holds your files. You can disconnect it at any time.</p></div>
+        <div>${icon('folder')}<h3>Work with the original</h3><p>Open folders, search by name or download an eligible file. Your Drive stays read-only, and CRiB keeps no separate file library or search history.</p></div>
+      </section>
     </div>
   `;
 }
@@ -779,7 +784,7 @@ function renderAuth(mode) {
         <form class="auth-form" data-auth-form="${signup ? 'signup' : 'signin'}">
           <div class="eyebrow">${signup ? 'Create your workspace' : 'Welcome back'}</div>
           <h1>${signup ? 'Create a CRiB account' : 'Sign in to CRiB'}</h1>
-          <p>${signup ? 'Create an account to keep your cloud connections together in one place.' : 'Continue to your unified cloud workspace.'}</p>
+          <p>${signup ? 'Create an account to keep your cloud connections together in one place.' : 'Access your connected storage.'}</p>
 
           ${signup ? `
             <div class="field">
@@ -818,10 +823,10 @@ function renderAuth(mode) {
         <div class="auth-content">
           ${tag('CRiB')}
           <h2>${signup ? 'Set up one<br>cloud workspace.' : 'Less switching.<br>More finding.'}</h2>
-          <p>CRiB brings supported cloud-storage connections into one interface so files can be browsed through the same workflow.</p>
+          <p>Connect a Google Drive account after signing in. Your files stay in Drive.</p>
           <div class="feature-list">
-            <div class="feature-row"><span>Connect</span><strong>Supported providers</strong></div>
-            <div class="feature-row"><span>Browse</span><strong>Unified resource view</strong></div>
+            <div class="feature-row"><span>Connect</span><strong>Google Drive</strong></div>
+            <div class="feature-row"><span>Browse</span><strong>Folders and files</strong></div>
             <div class="feature-row"><span>Manage</span><strong>Connections in one place</strong></div>
           </div>
         </div>
