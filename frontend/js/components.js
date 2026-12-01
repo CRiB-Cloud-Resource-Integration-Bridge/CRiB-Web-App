@@ -4,13 +4,19 @@ function icon(name) {
   return `<span aria-hidden="true" class="ui-icon icon-${name}"></span>`;
 }
 
-function providerOverview(status) {
-  return `<div class="provider-list">${['Google Drive', 'OneDrive', 'Dropbox'].map((name, i) => {
-    const active = i === 0 && status === 'active';
-    const label = i ? 'Planned' : active ? 'Connected' : status === 'expired' ? 'Reconnect needed' : 'Available';
-    return `<article class="provider-tile ${i ? 'planned' : ''}">${icon(i ? 'cloud' : 'hard-drive')}
-      <strong>${name}</strong>${active ? '<span class="account-count" aria-label="1 active account">1</span>' : ''}
-      <small>${label}</small></article>`;
+const providerMarks = {'Google Drive':'google-drive.png', OneDrive:'onedrive.svg', Dropbox:'dropbox.svg'};
+function providerMark(name) {
+  return `<img class="provider-mark" src="/providers/${providerMarks[name]}" alt="" width="32" height="32">`;
+}
+function providerOverview(status, driveAction = '', driveDetail = '') {
+  return `<div class="provider-list">${Object.keys(providerMarks).map(name => {
+    const planned = name !== 'Google Drive';
+    const active = !planned && status === 'active';
+    const label = planned ? 'Planned' : active ? 'Connected' : status === 'expired' ? 'Reconnect needed' : 'Available';
+    return `<article class="provider-tile ${planned ? 'planned' : ''}"><div class="provider-heading">${providerMark(name)}
+      <strong>${name}</strong>${active ? '<span class="account-count" aria-label="1 active account">1</span>' : ''}</div>
+      <small>${label}</small>${!planned && driveDetail ? '<p>' + esc(driveDetail) + '</p>' : ''}
+      ${planned ? '' : driveAction}</article>`;
   }).join('')}</div>`;
 }
 

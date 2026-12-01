@@ -49,11 +49,11 @@ async function refreshUser() {
 
 function formatSize(bytes) {
   if (bytes === null || bytes === undefined) return '—';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
     unit += 1;
   }
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
@@ -847,28 +847,9 @@ function renderEmptyDashboard() {
 
 function renderProviderSelection() {
   const drive = currentUser.drive;
-  const providerCard = (code, name, description, status, action) => `
-    <article class="card provider-card">
-      <div class="provider-card-top">
-        <div class="provider-icon">${code}</div>
-        ${status}
-      </div>
-      <h3>${name}</h3>
-      <p>${description}</p>
-      ${action}
-    </article>
-  `;
-
-  const driveCard = drive.connected
-    ? providerCard('GD', 'Google Drive', `Connected as ${esc(drive.accountEmail || 'your Google account')}. Browse your files or manage the connection.`, tag('Connected', 'success'), button('Manage connection', 'manage', 'light'))
-    : providerCard('GD', 'Google Drive', 'Connect your Google Drive account, then browse your folders and files through CRiB. CRiB can only read your files.', tag('Available', 'violet'), button('Connect provider', 'authorize'));
-
+  const action = drive.connected ? button('Manage connection','manage','light') : button('Connect provider','authorize');
   const body = `
-    <div class="provider-grid">
-      ${driveCard}
-      ${providerCard('OD', 'OneDrive', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
-      ${providerCard('DB', 'Dropbox', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
-    </div>
+    ${providerOverview(drive.status, action)}
 
     <div class="notice">CRiB asks Google for read-only access. It cannot change, delete or upload anything in your Drive.</div>
   `;
@@ -882,7 +863,7 @@ function renderAuthorize() {
       <div class="card authz-card">
         <div class="authz-head">
           <div class="authz-title">
-            <div class="provider-icon authz-icon">GD</div>
+            ${providerMark('Google Drive')}
             <div>
               <div class="eyebrow">Authorization</div>
               <h2 class="authz-heading">Connect Google Drive</h2>
@@ -1055,25 +1036,11 @@ function renderProviderManagement() {
   const drive = currentUser.drive;
   const expired = drive.status === 'expired';
 
-  const driveRow = drive.status === 'not_connected'
-    ? `<div class="card provider-row">
-         <div class="provider-icon">GD</div>
-         <div class="provider-row-copy">
-           <h3>Google Drive</h3>
-           <p>Not connected yet.</p>
-         </div>
-         ${tag('Not connected')}
-         ${button('Connect', 'authorize')}
-       </div>`
-    : `<div class="card provider-row">
-         <div class="provider-icon">GD</div>
-         <div class="provider-row-copy">
-           <h3>Google Drive</h3>
-           <p>${esc(drive.accountEmail || 'Google account')} · connected ${esc(formatDate(drive.connectedAt))}</p>
-         </div>
-         ${expired ? tag('Needs attention', 'danger') : tag('Connected', 'success')}
-         ${expired ? `<a class="btn btn-primary" href="/auth/drive/connect">Reconnect</a>` : button('Browse files', 'files', 'light')}
-       </div>`;
+  let action = button('Connect','authorize');
+  if (expired) action = '<a class="btn btn-primary" href="/auth/drive/connect">Reconnect</a>';
+  else if (drive.connected) action = button('Browse files','files','light');
+  const detail = drive.status === 'not_connected' ? '' : [drive.accountEmail, formatDate(drive.connectedAt)].filter(Boolean).join(' · ');
+  const driveRow = providerOverview(drive.status, action, detail);
 
   const disconnectCard = drive.status === 'not_connected' ? '' : `
     <div class="section-head"><h3>Connection actions</h3></div>

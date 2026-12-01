@@ -13,3 +13,9 @@ Drive supplies file metadata on request. A URL fragment represents the current f
 The existing Express router now also serves authenticated GET requests to `/auth/drive/items/:id` and `/auth/drive/quota`. Listings accept allowlisted sorts and MIME types, an inclusive UTC start date and an inclusive UTC end date implemented as an exclusive next-day bound. Drive applies the filters before pagination. A missing account quota limit yields unknown available space. Alpha 2 adds no tables, grants, OAuth scopes or migrations.
 
 The active frontend loads local Lucide icons, shared vanilla components and a small English JSON catalogue. The two unlinked review routes load a separate script and synthetic data. They are publicly reachable if deployed. The catalogue and route transitions live in `frontend/js/review.js`. Build identification uses a validated Render commit identifier when available. Start time is never presented as build time.
+
+## Alpha 3 listing order and storage units
+
+Drive defines its `folder` ordering key as the parent folder ID. CRiB groups mixed listings using separate folder and non-folder MIME queries ordered by name. Its continuation token carries the current group and Drive’s token; explicit sorts and type filters use a single provider query. Search and date restrictions apply to both groups. [Drive list parameters](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
+
+Drive returns integer byte counts for account quota and file sizes. The interface uses decimal units consistently: 1 KB = 1,000 B and 1 GB = 1,000,000,000 B. Google’s branded plan label and rounding can differ from this calculation. A binary GiB is 1,073,741,824 B. The transfer admission limit is still exactly 20 MiB (20,971,520 B). [Drive storage quota](https://developers.google.com/workspace/drive/api/reference/rest/v3/about#storagequota)

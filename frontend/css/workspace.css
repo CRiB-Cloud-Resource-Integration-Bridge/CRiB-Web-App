@@ -199,3 +199,9 @@ select:hover { border-color:var(--primary); }
   .table .table-row>.action-menu,.table .table-head>:last-child { display:block; }
   .file-order { margin-inline-start:0; }
 }
+.provider-heading { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.provider-heading strong { margin:0; }
+.provider-mark { object-fit:contain; flex:none; }
+.provider-tile.planned .provider-mark { opacity:.72; }
+.provider-tile>.btn { margin-top:.8rem; }
+.provider-tile p { overflow-wrap:anywhere; }
