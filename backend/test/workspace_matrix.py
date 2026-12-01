@@ -127,7 +127,12 @@ def run(browser):
             expect(page.get_by_role("dialog")).to_be_visible()
             page.keyboard.press("Escape")
             expect(page.get_by_role("dialog")).not_to_be_visible()
-            page.get_by_role("searchbox").fill("TXT-001-B")
+            page.get_by_role("combobox",name="Category",exact=True).select_option("Files")
+            expect(page.locator(".sample:visible")).to_have_count(4)
+            page.get_by_label("Preview width").select_option("phone")
+            assert page.locator(".lab-grid").bounding_box()["width"] <= 375
+            page.get_by_role("combobox",name="Category",exact=True).select_option("")
+            page.get_by_label("Find a component").fill("TXT-001-B")
             expect(page.locator("article.card:visible")).to_have_count(1)
         else:
             canvas = page.locator("#route-canvas")

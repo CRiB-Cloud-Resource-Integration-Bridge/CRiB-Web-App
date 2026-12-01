@@ -46,6 +46,7 @@ document.addEventListener('change', event => {
   const key = event.target.dataset.pref;
   if (!Object.hasOwn(choices, key) || !choices[key].includes(event.target.value)) return;
   preferences[key] = event.target.value;
+  document.querySelectorAll('select[data-pref="'+key+'"]').forEach(select => { select.value=preferences[key]; });
   applyAppearance();
   if (!location.pathname.startsWith('/__')) {
     try { localStorage.setItem('crib.' + key, preferences[key]); } catch {}
@@ -125,3 +126,23 @@ function profileMenu(name) {
       <button type="button" data-logout>Sign out</button>
     </div></details>`;
 }
+
+function tag(label, style = '') {
+  return `<span class="tag ${style}">${label}</span>`;
+}
+
+function brand() {
+  return `
+    <a class="brand" href="#landing" data-route="landing">
+      <span class="brand-mark">C</span>
+      <span>CRiB</span>
+    </a>
+  `;
+}
+
+
+function footer(version) {
+  return `<footer class="global-footer"><span>CRiB · ${esc(version)}</span><nav aria-label="Footer">
+    <a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a><a href="#changelog">Changelog</a><a href="#help">Help &amp; feedback</a></nav></footer>`;
+}
+

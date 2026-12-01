@@ -416,7 +416,7 @@ function render() {
   const renderer = Object.hasOwn(routes, route) ? routes[route] : renderLanding;
   app.innerHTML = renderer();
   const footerHost = app.querySelector('.app-main') || app;
-  footerHost.insertAdjacentHTML('beforeend', footer());
+  footerHost.insertAdjacentHTML('beforeend', footer(RELEASE));
   drawNotice(route);
   bindActions();
 
@@ -586,19 +586,6 @@ function button(label, route, type = 'primary') {
   return `<a class="btn btn-${type}" href="#${route}" data-route="${route}">${label}</a>`;
 }
 
-function tag(label, style = '') {
-  return `<span class="tag ${style}">${label}</span>`;
-}
-
-function brand() {
-  return `
-    <a class="brand" href="#landing" data-route="landing">
-      <span class="brand-mark">C</span>
-      <span>CRiB</span>
-    </a>
-  `;
-}
-
 function appShell(active, title, subtitle, body, actions = '', searchPlaceholder = 'Search files and folders', searchText = '') {
   const nav = [
     [labels.dashboard || 'Dashboard', 'dashboard'],
@@ -717,11 +704,6 @@ function renderChangelog() {
 
 function quotaLabel(value) {
   return value == null ? labels.quotaUnknown || 'Unavailable' : formatSize(value);
-}
-
-function footer() {
-  return `<footer class="global-footer"><span>CRiB · ${RELEASE}</span><nav aria-label="Footer">
-    <a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a><a href="#changelog">Changelog</a><a href="#help">Help &amp; feedback</a></nav></footer>`;
 }
 
 const information = {
