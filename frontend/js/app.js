@@ -473,8 +473,10 @@ async function downloadFile(event, item = files.selected) {
 }
 
 function bindActions() {
-  document.querySelector('[data-grid]')?.addEventListener('click', () => {
-    gridView = !gridView; render(); document.querySelector('[data-grid]').focus();
+  document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => {
+    gridView = button.dataset.view === 'grid';
+    render();
+    document.querySelector('[data-view][aria-pressed=true]').focus();
   });
   document.querySelectorAll('[data-filter]').forEach(field => field.onchange = () => {
     files[field.dataset.filter] = field.value;
@@ -653,8 +655,8 @@ let gridView = false;
 function fileTable(items) {
   return `
     <div class="table ${gridView && currentRoute() === 'files' ? 'grid-view' : ''}">
-      <div class="table-row table-head"><div>Name</div><div>Type</div><div>Modified</div><div>Actions</div></div>
-      ${items.map(item => resourceRow(item,typeInfo(item)[0],formatDate(item.modifiedAt))).join('')}
+      <div class="table-row table-head"><div>Name</div><div>Type</div><div class="row-date">Modified</div><div class="row-size">Size</div><div>Actions</div></div>
+      ${items.map(item => resourceRow(item,typeInfo(item)[0],formatDate(item.modifiedAt),formatSize(item.size))).join('')}
     </div>
   `;
 }
@@ -668,7 +670,7 @@ function loadingTable() {
 
   return `
     <div class="table">
-      <div class="table-row table-head"><div>NAME</div><div>TYPE</div><div>MODIFIED</div><div></div></div>
+      <div class="table-row table-head"><div>NAME</div><div>TYPE</div><div class="row-date">Modified</div><div class="row-size">Size</div><div></div></div>
       ${skeleton}
     </div>
   `;
@@ -983,13 +985,13 @@ function renderFiles() {
   const body = `
     ${locationToolbar()}
     <div class="toolbar">
-      <button class="btn btn-light" data-grid aria-pressed="${gridView}">Grid view</button>
+      <div class="file-filters">
       <label for="resource-kind">Type</label>
       <select class="search-box" id="resource-kind" data-kind>
         ${[['', 'All resources'], ['file', 'Files'], ['folder', 'Folders']].map(([value, name]) =>
           `<option value="${value}" ${files.kind === value ? 'selected' : ''}>${name}</option>`).join('')}
       </select>
-      ${filterSelect('sort','Sort',[['','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+
       <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
       <details class="advanced" ${files.before || files.mime ? 'open' : ''}><summary>${esc(labels.advanced || 'Advanced filters')}</summary>
         ${filterSelect('mime','File format',[['','Any format'],['application/pdf','PDF'],['text/plain','Plain text'],['application/vnd.google-apps.document','Google Doc']])}
@@ -997,7 +999,12 @@ function renderFiles() {
       </details>
       ${filterKeys.some(key => files[key]) ? '<button class="btn btn-light" data-reset-filters>Reset filters</button>' : ''}
       ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : ''}
-      <div class="toolbar-spacer"></div>
+      </div><div class="file-order">
+        ${filterSelect('sort','Sort',[['','Folders first'],['name','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+        <div class="view-switch" role="group" aria-label="File view">
+          <button data-view="list" aria-label="List view" aria-pressed="${!gridView}">List</button>
+          <button data-view="grid" aria-label="Grid view" aria-pressed="${gridView}">Grid</button>
+        </div></div>
 
     </div>
 

@@ -190,7 +190,7 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         if (q !== undefined && (typeof q !== 'string' || q.length < 1 || q.length > 100)) {
             return fail(res, 400, 'INVALID_QUERY', 'q must be 1-100 characters.');
         }
-        if (pageToken !== undefined && (typeof pageToken !== 'string' || !/^[A-Za-z0-9_\-.~+/=]{1,2000}$/.test(pageToken))) {
+        if (pageToken !== undefined && (typeof pageToken !== 'string' || !/^[A-Za-z0-9_\-.~+/=]{1,2002}$/.test(pageToken))) {
             return fail(res, 400, 'INVALID_PAGE', 'pageToken is not valid.');
         }
 
@@ -201,8 +201,8 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         const where = q !== undefined ? `name contains '${escapeDriveText(q)}'` : `'${folderId}' in parents`;
         const clauses = [where, 'trashed = false'];
         if (kind) clauses.push(`mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'`);
-        const {mime, after, before, sort = 'name'} = req.query;
-        const orders = {name:'name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
+        const {mime, after, before, sort = 'folders'} = req.query;
+        const orders = {folders:'name', name:'name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
         if (typeof sort !== 'string' || !Object.hasOwn(orders, sort)) return fail(res, 400, 'INVALID_SORT', 'Unknown sort order.');
         if (mime !== undefined) {
             if (!['application/pdf','text/plain','application/vnd.google-apps.document'].includes(mime)) return fail(res, 400, 'INVALID_TYPE', 'Unknown file type.');
@@ -223,15 +223,28 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
             pageSize: '50',
             orderBy: orders[sort],
         };
-        if (pageToken) {
-            query.pageToken = pageToken;
+        async function listPage(group, token, size) {
+            const params = {...query, pageSize: String(size)};
+            if (group) params.q += ` and mimeType ${group === 'd' ? '=' : '!='} '${FOLDER_MIME}'`;
+            if (token) params.pageToken = token;
+            const data = await driveGet(req.user.id, '/files', params);
+            return {items:(data.files || []).map(resource), nextPageToken:data.nextPageToken || null};
         }
-
-        const data = await driveGet(req.user.id, '/files', query);
-        res.json({
-            items: (data.files || []).map(resource),
-            nextPageToken: data.nextPageToken || null,
-        });
+        // Drive's "folder" sort key orders parent IDs. Exhaust the folder query
+        // before starting the file query, keeping Drive's own name order in both.
+        if (sort !== 'folders' || kind || mime) return res.json(await listPage(null, pageToken, 50));
+        if (pageToken && !/^[df]\./.test(pageToken)) return fail(res, 400, 'INVALID_PAGE', 'Restart this listing.');
+        let items = [];
+        const token = pageToken?.slice(2);
+        if (!pageToken?.startsWith('f.')) {
+            const folders = await listPage('d', token, 50);
+            items = folders.items;
+            if (folders.nextPageToken || items.length === 50) {
+                return res.json({items, nextPageToken:folders.nextPageToken ? 'd.' + folders.nextPageToken : 'f.'});
+            }
+        }
+        const files = await listPage('f', pageToken?.startsWith('f.') ? token : null, 50 - items.length);
+        return res.json({items:items.concat(files.items), nextPageToken:files.nextPageToken ? 'f.' + files.nextPageToken : null});
     });
 
     router.get('/items/:id', requireLogin, async (req, res) => {

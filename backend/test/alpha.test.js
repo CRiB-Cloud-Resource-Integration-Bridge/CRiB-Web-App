@@ -54,6 +54,11 @@ test('PostgreSQL sessions, Google sign-in and Drive stay scoped to the current a
     await bob('/auth/drive/files', 409);
     await bob('/auth/drive/files/fixture-file-123/download', 409);
 
+    const grouped = await (await alice('/auth/drive/files?folderId=fixture-many-123',200)).json();
+    assert.deepEqual(grouped.items.map(i => i.name), ['East','North','South']);
+    const tail = await (await alice('/auth/drive/files?folderId=fixture-many-123&pageToken=' + grouped.nextPageToken,200)).json();
+    assert.deepEqual(tail.items.map(i => i.name), ['West','A']);
+    assert.equal(tail.nextPageToken, null);
     const listing = await (await alice('/auth/drive/files?q=notes&kind=file', 200)).json();
     assert.equal(listing.items.length, 1);
     assert.equal(listing.items[0].name, '<team> notes.txt');

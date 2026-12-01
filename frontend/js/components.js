@@ -78,12 +78,12 @@ function statCard(label, value) {
 }
 
 
-function resourceRow(item, typeName, modified) {
+function resourceRow(item, typeName, modified, size = '—') {
   const id = esc(item.id);
   const url = safeUrl(item.openUrl);
   return `<div class="table-row resource-row" data-component="UI-006-A">
     <a class="file-cell" href="#files" data-open-item="${id}">${icon(item.kind === 'folder' ? 'folder' : 'file')}<span>${esc(item.name)}</span></a>
-    <div class="muted">${esc(typeName)}</div><div class="muted">${esc(modified)}</div>
+    <div class="muted">${esc(typeName)}</div><div class="muted row-date">${esc(modified)}</div><div class="muted row-size">${esc(size)}</div>
     <details class="action-menu"><summary aria-label="Actions for ${esc(item.name)}">${icon('ellipsis')}</summary>
       <div class="menu-panel"><button data-inspect="${id}">Details</button>
         ${item.kind === 'folder' ? `<button data-open-item="${id}">Open folder</button>` : ''}
@@ -91,3 +91,23 @@ function resourceRow(item, typeName, modified) {
         ${item.canDownload ? `<button data-row-download="${id}">Download file</button>` : ''}
       </div></details></div>`;
 }
+
+// Keep an open action menu inside the visible part of its scroll pane.
+function fitActionMenu(menu) {
+  const anchor = menu.querySelector('summary').getBoundingClientRect();
+  const pane = menu.closest('.content')?.getBoundingClientRect();
+  const above = anchor.top - Math.max(0, pane?.top || 0);
+  const below = Math.min(innerHeight, pane?.bottom ?? innerHeight) - anchor.bottom;
+  const panel = menu.querySelector('.menu-panel');
+  const up = below < panel.scrollHeight + 8 && above > below;
+  menu.classList.toggle('opens-up', up);
+  panel.style.maxHeight = Math.max(44, (up ? above : below) - 8) + 'px';
+}
+document.addEventListener('toggle', event => {
+  if (event.target.matches('details.action-menu[open]')) fitActionMenu(event.target);
+}, true);
+function fitOpenMenus() {
+  document.querySelectorAll('details.action-menu[open]').forEach(fitActionMenu);
+}
+window.addEventListener('resize', fitOpenMenus);
+document.addEventListener('scroll', fitOpenMenus, true);

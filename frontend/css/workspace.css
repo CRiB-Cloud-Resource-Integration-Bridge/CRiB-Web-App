@@ -170,3 +170,32 @@ select { padding:8px; border-radius:8px; border:1px solid var(--border); backgro
 .icon-search { --glyph:url("/icons/search.svg"); }
 .icon-settings { --glyph:url("/icons/settings.svg"); }
 .icon-user-round { --glyph:url("/icons/user-round.svg"); }
+.toolbar,.file-filters,.file-order,.view-switch { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; }
+.file-filters { flex:1 1 24rem; }
+.file-order { margin-inline-start:auto; }
+.view-switch { gap:0; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.view-switch button { background:var(--surface); color:var(--text); border:0; padding:.55rem .8rem; }
+.view-switch button[aria-pressed=true] { background:var(--primary-soft); color:var(--active-ink); font-weight:700; }
+.view-switch button:focus-visible { outline-offset:-3px; }
+.toolbar select,select[data-pref],#review select { appearance:none; padding-inline:10px 32px; border:1px solid var(--border); border-radius:9px;
+  background:var(--surface) url("/icons/chevron-down.svg") right 8px center/15px no-repeat; cursor:pointer; }
+select:hover { border-color:var(--primary); }
+[data-theme=dark] select { color-scheme:dark; }
+.table:not(.grid-view) .table-row { grid-template-columns:minmax(0,2.4fr) minmax(0,.8fr) minmax(0,.85fr) minmax(0,.55fr) 56px; padding-block:6px; border-color:var(--border); }
+.table:not(.grid-view) .table-head { border-radius:15px 15px 0 0; font-size:.75rem; }
+.table:not(.grid-view) .resource-row:last-child { border-radius:0 0 15px 15px; }
+.resource-row { font-size:.875rem; }
+.resource-row .file-cell { line-height:1.45; }
+.table.grid-view { align-items:start; background:transparent; }
+.grid-view .resource-row { grid-template-columns:minmax(0,1fr) auto; align-content:start; }
+.grid-view .file-cell { grid-column:1; grid-row:1; }
+.grid-view .action-menu { grid-column:2; grid-row:1; align-self:start; }
+.grid-view .muted { grid-column:1/-1; }
+.action-menu .menu-panel { overflow:auto; }
+.action-menu.opens-up .menu-panel { bottom:100%; top:auto; }
+@media(max-width:740px) {
+  .table:not(.grid-view) .table-row { grid-template-columns:minmax(0,1fr) minmax(4em,auto) 42px; }
+  .table:not(.grid-view) .table-row>:nth-child(2),.table:not(.grid-view) .row-date { display:none; }
+  .table .table-row>.action-menu,.table .table-head>:last-child { display:block; }
+  .file-order { margin-inline-start:0; }
+}
