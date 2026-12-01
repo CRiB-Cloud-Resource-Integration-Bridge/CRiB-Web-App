@@ -11,3 +11,4 @@
 ## 0.1.0-alpha.2 · 1 December 2026
 
 - Added local Lucide icons, a searchable synthetic Design Lab and an unlinked visual route map.
+- Replaced fixed workspace canvas sizing with fluid layout and compact navigation.

@@ -5,3 +5,4 @@ Baseline 683af5e includes audited Alpha 1 (7a9661d). The active workspace inheri
 | Stage | References | Work |
 | --- | --- | --- |
 | 1 | DEV-01–04, DEV-07 | Unlinked synthetic design catalogue and grouped visual route map, noindex headers, component identifiers, local Lucide license. |
+| 2 | UI-01–04, UI-06–07 | Fluid shell, responsive navigation with native button semantics and local SVG navigation icons. Matrix checks in release verification. |

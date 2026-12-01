@@ -345,6 +345,8 @@ async function downloadFile(event) {
 }
 
 function bindActions() {
+  const toggle = document.querySelector('[data-nav]');
+  toggle?.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')));
   document.querySelector('[data-download]')?.addEventListener('click', downloadFile);
   document.querySelector('[data-kind]')?.addEventListener('change', (event) => {
     files.kind = event.currentTarget.value;
@@ -436,8 +438,8 @@ function brand() {
 function appShell(active, title, subtitle, body, actions = '', searchPlaceholder = 'Search files and folders', searchText = '') {
   const nav = [
     ['Dashboard', 'dashboard'],
-    ['Browse files', 'files'],
-    ['Connected providers', 'manage'],
+    ['My files', 'files'],
+    ['Cloud connections', 'manage'],
   ];
 
   return `
@@ -445,10 +447,11 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
       <aside class="sidebar">
         ${brand()}
 
-        <nav class="sidebar-nav" aria-label="Main navigation">
+        <button type="button" class="btn btn-light nav-toggle" data-nav aria-expanded="false" aria-controls="workspace-nav">${icon('menu')} Menu</button>
+        <nav id="workspace-nav" class="sidebar-nav" aria-label="Main navigation">
           ${nav.map(([label, route]) => `
             <a class="nav-item ${label === active ? 'active' : ''}" href="#${route}" data-route="${route}" ${label === active ? 'aria-current="page"' : ''}>
-              ${label}
+              ${icon({dashboard:'layout-dashboard',files:'folder',manage:'cloud'}[route])} ${label}
             </a>
           `).join('')}
         </nav>
@@ -478,9 +481,9 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
         <section class="content">
           <div class="page-head">
             <div>
-              <div class="eyebrow">${active}</div>
+              
               <h1>${title}</h1>
-              <p>${subtitle}</p>
+              ${subtitle ? `<p>${subtitle}</p>` : ''}
             </div>
             <div>${actions}</div>
           </div>
@@ -777,7 +780,7 @@ function renderProviderSelection() {
     <div class="notice">CRiB asks Google for read-only access. It cannot change, delete or upload anything in your Drive.</div>
   `;
 
-  return appShell('Connected providers', 'Add a cloud provider', 'Choose a supported storage provider to connect to the CRiB workspace.', body, button('Back to connections', 'manage', 'light'));
+  return appShell('Cloud connections', 'Add a cloud provider', 'Choose a supported storage provider to connect to the CRiB workspace.', body, button('Back to connections', 'manage', 'light'));
 }
 
 function renderAuthorize() {
@@ -928,7 +931,7 @@ function renderFiles() {
 
   const title = searching ? 'Search results' : files.path.length > 1 ? esc(folder.name) : 'Browse files';
   const subtitle = searching ? `Google Drive · results for “${esc(files.query)}”` : 'Google Drive · view your files and folders through the CRiB interface.';
-  return appShell('Browse files', title, subtitle, body, button('Connected providers', 'manage', 'light'), 'Search files and folders', files.query);
+  return appShell('My files', title, subtitle, body, button('Connected providers', 'manage', 'light'), 'Search files and folders', files.query);
 }
 
 function renderFileDetails() {
@@ -970,7 +973,7 @@ function renderFileDetails() {
     </div>
   `;
 
-  return appShell('Browse files', 'File details', 'Review the selected resource and its provider before taking an action.', body);
+  return appShell('My files', 'File details', 'Review the selected resource and its provider before taking an action.', body);
 }
 
 function renderProviderManagement() {
@@ -1026,7 +1029,7 @@ function renderProviderManagement() {
     <div class="notice">Future versions may support multiple active providers at the same time.</div>
   `;
 
-  return appShell('Connected providers', 'Connected providers', 'Add, review and disconnect cloud-storage connections from one place.', body);
+  return appShell('Cloud connections', 'Connected providers', 'Add, review and disconnect cloud-storage connections from one place.', body);
 }
 
 function renderConnectionError() {
@@ -1045,7 +1048,7 @@ function renderConnectionError() {
     </div>
   `;
 
-  return appShell('Connected providers', 'Google Drive needs attention', 'Your Google Drive connection has ended or was removed.', body);
+  return appShell('Cloud connections', 'Google Drive needs attention', 'Your Google Drive connection has ended or was removed.', body);
 }
 
 async function submitAuthForm(event, mode) {
