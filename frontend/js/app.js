@@ -229,6 +229,9 @@ async function disconnectDrive(event) {
 
 const routes = {
   landing: renderLanding,
+  privacy: () => infoPage('privacy'),
+  terms: () => infoPage('terms'),
+  help: () => infoPage('help'),
   changelog: renderChangelog,
   signin: () => renderAuth('signin'),
   signup: () => renderAuth('signup'),
@@ -242,7 +245,7 @@ const routes = {
   error: renderConnectionError,
 };
 
-const publicRoutes = ['landing', 'signin', 'signup', 'changelog'];
+const publicRoutes = ['landing', 'signin', 'signup', 'changelog', 'privacy','terms','help'];
 
 function navigate(route) {
   if (currentRoute() === route) render();
@@ -284,6 +287,8 @@ function render() {
 
   const renderer = Object.hasOwn(routes, route) ? routes[route] : renderLanding;
   app.innerHTML = renderer();
+  const footerHost = app.querySelector('.app-main') || app;
+  footerHost.insertAdjacentHTML('beforeend', footer());
   drawNotice(route);
   bindActions();
 
@@ -569,6 +574,30 @@ function renderChangelog() {
     </div>`;
 }
 
+function statCard(label, value) {
+  return `<article class="card stat-card"><div class="stat-label">${label}</div><strong class="stat-value">${value}</strong></article>`;
+}
+
+function footer() {
+  return `<footer class="global-footer"><span>CRiB · ${RELEASE}</span><nav aria-label="Footer">
+    <a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a><a href="#changelog">Changelog</a><a href="#help">Help &amp; feedback</a></nav></footer>`;
+}
+
+const information = {
+  privacy: ['Privacy Policy', 'Draft for team review',
+    '<p>CRiB stores account identity, password hashes where applicable, Google subject identifiers, session records and connection details in PostgreSQL on Neon. Refresh tokens are encrypted on the server. An essential cookie identifies your CRiB session. Appearance choices are saved on this device.</p><p>Render serves the application. Google provides identity and read-only Drive access. Listings, searches and downloads are processed temporarily. CRiB creates no persistent cloud file or metadata archive. Infrastructure providers may operate request logs.</p><p>Disconnect storage in Cloud connections to remove the local grant and request revocation at Google. Signing out ends the CRiB session. Review permissions in your Google Account if revocation is unconfirmed.</p>'],
+  terms: ['Terms of Service', 'Draft for team review',
+    '<p>This educational alpha supports test accounts and files you have permission to access. Google controls resource permissions and availability. Downloads of eligible binary files are limited to 20 MiB.</p><p>Use a dedicated account for evaluation. Service availability and uninterrupted access are not guaranteed. Contact the team through Help &amp; feedback.</p>'],
+  help: ['Help & feedback', '',
+    '<p>Connect Google Drive in Cloud connections, then open My files to browse or search. If authorization expires, reconnect from Cloud connections.</p><p>Report a reproducible issue using synthetic examples. GitHub issues are public. Keep personal files, account identifiers and credentials out of reports.</p><a class="btn btn-primary" href="https://github.com/CRiB-Cloud-Resource-Integration-Bridge/CRiB-Web-App/issues/new" target="_blank" rel="noopener noreferrer">Open a feedback issue</a>']
+};
+function infoPage(key) {
+  const [title, subtitle, copy] = information[key];
+  if (currentUser) return appShell('', title, subtitle, `<article class="reading">${copy}</article>`);
+  return `<div class="screen"><header class="landing-nav">${brand()}${button('Sign in','signin','light')}</header>
+    <main class="reading"><h1>${title}</h1><p>${subtitle}</p>${copy}</main></div>`;
+}
+
 function renderLanding() {
   return `
     <div class="screen landing-screen">
@@ -738,10 +767,7 @@ function renderEmptyDashboard() {
       ${button('Connect cloud storage', 'providers')}
     </div>
 
-    <div class="prototype-context">
-      <strong>What happens next?</strong>
-      <span>After a provider is connected, CRiB shows its permitted files through the same browser used for other supported providers.</span>
-    </div>
+    ${providerOverview(currentUser.drive.status)}
   `;
 
   return appShell('Dashboard', `Welcome, ${esc(currentUser.name)}.`, 'Connect your first cloud provider to start browsing files through CRiB.', body);
@@ -766,11 +792,6 @@ function renderProviderSelection() {
     : providerCard('GD', 'Google Drive', 'Connect your Google Drive account, then browse your folders and files through CRiB. CRiB can only read your files.', tag('Available', 'violet'), button('Connect provider', 'authorize'));
 
   const body = `
-    <div class="prototype-context context-first">
-      <strong>Add another cloud connection</strong>
-      <span>Connected providers are managed from one place. Google Drive is the only provider available in this version.</span>
-    </div>
-
     <div class="provider-grid">
       ${driveCard}
       ${providerCard('OD', 'OneDrive', 'Planned provider for a later implementation stage. It would use the same CRiB browsing interface.', tag('Planned'), `<span class="btn btn-light btn-disabled" aria-disabled="true">Planned</span>`)}
@@ -842,37 +863,12 @@ function renderDashboard() {
   const count = busy || overview.status === 'error' ? '…' : `${overview.items.length}${overview.more ? '+' : ''}`;
 
   const body = `
-    <div class="prototype-context context-first">
-      <strong>CRiB workspace concept</strong>
-      <span>Google Drive is connected. As more supported providers are added later, their permitted resources would be presented through the same CRiB browsing experience.</span>
-    </div>
-
     <div class="stats-grid">
-      <div class="card stat-card">
-        <div class="stat-label">Connected providers</div>
-        <div class="stat-value">1</div>
-        <div class="stat-foot">${tag('Google Drive', 'success')}</div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-label">Visible resources</div>
-        <div class="stat-value">${count}</div>
-        <div class="stat-foot">At the top level of My Drive</div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-label">Workspace view</div>
-        <div class="stat-value stat-text">Unified</div>
-        <div class="stat-foot">One browser pattern</div>
-      </div>
+      ${statCard('Connected accounts', drive.connected ? 1 : 0)}
+      ${statCard('Root resources', count)}
     </div>
-
-    <div class="provider-hero">
-      <div class="provider-hero-content">
-        <div class="eyebrow provider-eyebrow">Connected storage</div>
-        <h2>Google Drive is connected.</h2>
-        <p>Signed in to Google as ${esc(drive.accountEmail || 'your Google account')}. CRiB can read your files but cannot change or delete them.</p>
-      </div>
-    </div>
-
+    <div class="section-head"><h2>Connected storage</h2></div>
+    ${providerOverview(drive.status)}
     <div class="section-head">
       <h3>Files in My Drive</h3>
       <a class="linkish" href="#files" data-route="files">Browse all files</a>
@@ -881,7 +877,7 @@ function renderDashboard() {
     ${list}
   `;
 
-  return appShell('Dashboard', 'Your CRiB workspace', 'Connected cloud resources are presented through one consistent interface.', body, button('Browse files', 'files'));
+  return appShell('Dashboard', 'Dashboard', '', body);
 }
 
 function renderFiles() {
@@ -1013,23 +1009,13 @@ function renderProviderManagement() {
   `;
 
   const body = `
-    <div class="prototype-context context-first">
-      <strong>Manage cloud connections</strong>
-      <span>Add, review or disconnect supported cloud providers here. Your account is separate from provider connections.</span>
-    </div>
-
-    <div class="section-head">
-      <h3>Connected providers</h3>
-      ${button('Add provider', 'providers', 'light')}
-    </div>
-
     ${driveRow}
     ${disconnectCard}
 
-    <div class="notice">Future versions may support multiple active providers at the same time.</div>
+    
   `;
 
-  return appShell('Cloud connections', 'Connected providers', 'Add, review and disconnect cloud-storage connections from one place.', body);
+  return appShell('Cloud connections', 'Cloud connections', '', body);
 }
 
 function renderConnectionError() {

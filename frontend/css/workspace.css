@@ -34,3 +34,9 @@ body { padding:clamp(8px,1vw,16px); }
   .sidebar>.profile { margin:0; }
   .sidebar .profile-copy { display:none; }
 }
+.global-footer { padding:18px clamp(16px,2.4vw,48px); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; color:var(--muted); border-top:1px solid var(--border); font-size:.8rem; }
+.global-footer nav { display:flex; flex-wrap:wrap; gap:16px; }
+.global-footer a:hover { text-decoration:underline; }
+.reading { max-width:76ch; padding:clamp(16px,3vw,40px); line-height:1.7; }
+.stats-grid { margin-bottom:1.5rem; }
+.stat-value { display:block; }
