@@ -171,6 +171,17 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         return google.finish(res, 'drive_connected', 'providers');
     }
 
+    router.get('/quota', requireLogin, async (req, res) => {
+        const {storageQuota = {}} = await driveGet(req.user.id, '/about', {fields:'storageQuota(limit,usage,usageInDrive)'});
+        function bytes(value) {
+            const n = Number(value);
+            return typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(n) ? n : null;
+        }
+        const used = bytes(storageQuota.usage);
+        const limit = bytes(storageQuota.limit);
+        res.json({used, limit, available: limit === null || used === null ? null : Math.max(0, limit-used)});
+    });
+
     router.get('/files', requireLogin, async (req, res) => {
         const {folderId = 'root', q, pageToken, kind} = req.query;
         if (typeof folderId !== 'string' || !/^(root|[A-Za-z0-9_-]{10,100})$/.test(folderId)) {
@@ -188,11 +199,29 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         }
 
         const where = q !== undefined ? `name contains '${escapeDriveText(q)}'` : `'${folderId}' in parents`;
+        const clauses = [where, 'trashed = false'];
+        if (kind) clauses.push(`mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'`);
+        const {mime, after, before, sort = 'name'} = req.query;
+        const orders = {name:'folder,name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
+        if (typeof sort !== 'string' || !Object.hasOwn(orders, sort)) return fail(res, 400, 'INVALID_SORT', 'Unknown sort order.');
+        if (mime !== undefined) {
+            if (!['application/pdf','text/plain','application/vnd.google-apps.document'].includes(mime)) return fail(res, 400, 'INVALID_TYPE', 'Unknown file type.');
+            clauses.push(`mimeType = '${mime}'`);
+        }
+        for (const [day, end] of [[after,false],[before,true]]) {
+            if (day === undefined) continue;
+            const date = new Date(String(day) + 'T00:00:00.000Z');
+            if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== day || (after && before && after > before)) {
+                return fail(res, 400, 'INVALID_DATE', 'Choose a valid UTC date range.');
+            }
+            if (end) date.setUTCDate(date.getUTCDate()+1);
+            clauses.push(`modifiedTime ${end ? '<' : '>='} '${date.toISOString()}'`);
+        }
         const query = {
-            q: `${where} and trashed = false${kind ? ` and mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'` : ''}`,
+            q: clauses.join(' and '),
             fields: `nextPageToken,files(${META_FIELDS})`,
             pageSize: '50',
-            orderBy: 'folder,name',
+            orderBy: orders[sort],
         };
         if (pageToken) {
             query.pageToken = pageToken;

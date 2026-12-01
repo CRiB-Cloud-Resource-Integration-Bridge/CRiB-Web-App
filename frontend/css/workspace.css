@@ -74,3 +74,9 @@ select { padding:8px; border-radius:8px; border:1px solid var(--border); backgro
 [data-theme=dark] .btn-primary { background:#5952c7; color:white; }
 [data-theme=dark] .linkish { color:#c3bfff; }
 @media(max-width:900px) { .profile-menu { margin:0; padding:0; } .profile-menu .menu-panel { left:auto; right:0; top:100%; bottom:auto; } }
+.toolbar label,.advanced { font-size:.8rem; }
+.toolbar input,.toolbar select { max-width:100%; min-height:38px; padding:6px; border:1px solid var(--border); border-radius:9px; color:var(--text); background:var(--surface); }
+.advanced summary { cursor:pointer; padding:8px; }
+.advanced[open] { flex-basis:100%; }
+.stats-grid { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:12px; }
+.stat-value { font-size:clamp(20px,2.4vw,36px); }

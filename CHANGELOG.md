@@ -15,3 +15,4 @@
 - Added connection-state cards, task-focused dashboard, draft policies and public feedback.
 - Added file navigation history, item actions, metadata lookup and compact details.
 - Added profile and account pages, device-local appearance controls, dark mode and compact minimal styling.
+- Added live account storage, UTC date range, format and sort controls, English string catalogue and release provenance.

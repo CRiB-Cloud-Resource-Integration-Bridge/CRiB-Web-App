@@ -9,3 +9,4 @@ Baseline 683af5e includes audited Alpha 1 (7a9661d). The active workspace inheri
 | 3 | DB-01–05, DB-07, UI-05, UI-10, CORE-05–07 | Connection-state overview, scoped counts, public policy drafts, working feedback and footer. |
 | 4 | NAV-01–08, NAV-11–12, FILE-01–02 | URL-addressed file views, guarded metadata lookup, separate navigation and row actions, compact details. |
 | 5 | SET-01–04, UI-08–09, DEV-05 | Account menu, device preferences and live system appearance shared with the synthetic catalogue. |
+| 6 | DB-06, DB-08, NAV-13–15, SET-06, CORE-08–09 | On-demand Google account quota, UTC date bounds, Drive-side format/sort, English JSON foundation, validated Render commit reporting. |

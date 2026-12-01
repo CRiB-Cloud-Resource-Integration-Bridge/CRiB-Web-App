@@ -4,7 +4,9 @@ let currentUser = null;
 let pendingNotice = null;
 let shownNotice = null;
 
-const RELEASE = '0.1.0-alpha.1';
+const RELEASE = '0.1.0-alpha.2';
+let labels = {};
+let buildCommit = null;
 const notifications = document.querySelector('#notifications');
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -109,7 +111,7 @@ const files = {
   selectedWhere: '',
 };
 
-const overview = { request: 0, status: 'idle', items: [], more: false, error: null };
+const overview = { request: 0, status: 'idle', items: [], more: false, error: null, quota: null };
 
 function resetDriveData() {
   locationRevision++; restoredLocation = ''; lastFileStep = 0;
@@ -117,7 +119,7 @@ function resetDriveData() {
   files.request += 1;
   overview.request += 1;
   Object.assign(files, { status: 'idle', path: [ROOT], query: '', kind: '', items: [], nextPageToken: null, loadingMore: false, error: null, selected: null, selectedWhere: '' });
-  Object.assign(overview, { status: 'idle', items: [], more: false, error: null });
+  Object.assign(overview, { status: 'idle', items: [], more: false, error: null, quota: null });
 }
 
 async function handleDriveProblem(error) {
@@ -128,8 +130,9 @@ async function loadOverview() {
   const request = ++overview.request;
   overview.status = 'loading';
   try {
-    const data = await api('/auth/drive/files?folderId=root');
+    const [data, quota] = await Promise.all([api('/auth/drive/files?folderId=root'),api('/auth/drive/quota').catch(() => null)]);
     if (request !== overview.request) return;
+    overview.quota = quota;
     overview.items = data.items;
     overview.more = Boolean(data.nextPageToken);
     overview.status = 'ready';
@@ -151,7 +154,7 @@ async function loadFiles({ append = false } = {}) {
   const params = new URLSearchParams();
   if (files.query) params.set('q', files.query);
   else params.set('folderId', files.path[files.path.length - 1].id);
-  if (files.kind) params.set('kind', files.kind);
+  for (const key of filterKeys) if (files[key]) params.set(key, files[key]);
   if (append && files.nextPageToken) params.set('pageToken', files.nextPageToken);
 
   try {
@@ -442,6 +445,10 @@ async function downloadFile(event, item = files.selected) {
 }
 
 function bindActions() {
+  document.querySelectorAll('[data-filter]').forEach(field => field.onchange = () => {
+    files[field.dataset.filter] = field.value;
+    browse(files.path, files.query);
+  });
   const findItem = id => files.items.concat(overview.items).find(entry => entry.id === id);
   document.querySelectorAll('[data-history]').forEach(el => el.onclick = () => history.go(Number(el.dataset.history)));
   document.querySelector('[data-parent]')?.addEventListener('click', () => browse(files.path.slice(0,-1).length ? files.path.slice(0,-1) : [ROOT]));
@@ -491,11 +498,11 @@ function bindActions() {
     });
   });
 
-  document.querySelector('[data-reset-filters]')?.addEventListener('click', (event) => {
+  document.querySelectorAll('[data-reset-filters]').forEach(button => button.addEventListener('click', (event) => {
     event.preventDefault();
-    files.kind = '';
+    for (const key of filterKeys) files[key] = '';
     browse(files.path);
-  });
+  }));
 
   document.querySelectorAll('[data-clear-search]').forEach((element) => {
     element.addEventListener('click', (event) => {
@@ -544,9 +551,9 @@ function brand() {
 
 function appShell(active, title, subtitle, body, actions = '', searchPlaceholder = 'Search files and folders', searchText = '') {
   const nav = [
-    ['Dashboard', 'dashboard'],
-    ['My files', 'files'],
-    ['Cloud connections', 'manage'],
+    [labels.dashboard || 'Dashboard', 'dashboard'],
+    [labels.files || 'My files', 'files'],
+    [labels.connections || 'Cloud connections', 'manage'],
   ];
 
   return `
@@ -664,15 +671,19 @@ function renderChangelog() {
         <h1>Changelog</h1>
         <section class="card release-card">
           <h2>${RELEASE}</h2>
-          <p>1 December 2026</p>
+          <p>1 December 2026 · Build ${esc(buildCommit || 'unavailable')}</p>
           <ul>
-            <li>Adapted the workspace for narrow screens and added dismissible notices and visible search controls.</li>
-            <li>Added file and folder filtering and downloads for eligible Google Drive files.</li>
+            <li>Added adaptive navigation, account settings and device appearance preferences.</li>
+            <li>Added file history, row actions, storage usage, date and format filters, and sorting.</li>
             <li>Google sign-in and Drive use the existing read-only integration.</li>
           </ul>
         </section>
       </main>
     </div>`;
+}
+
+function quotaLabel(value) {
+  return value == null ? labels.quotaUnknown || 'Unavailable' : formatSize(value);
 }
 
 function statCard(label, value) {
@@ -966,10 +977,13 @@ function renderDashboard() {
   const body = `
     <div class="stats-grid">
       ${statCard('Connected accounts', drive.connected ? 1 : 0)}
+      ${statCard('Google account storage used', quotaLabel(overview.quota?.used))}
+      ${statCard('Available space', quotaLabel(overview.quota?.available))}
       ${statCard('Root resources', count)}
     </div>
     <div class="section-head"><h2>Connected storage</h2></div>
     ${providerOverview(drive.status)}
+    ${overview.quota?.limit > 0 && overview.quota.available !== null && overview.quota.available / overview.quota.limit < .1 ? '<p class="notice">Less than 10% of Google account storage is available.</p>' : ''}
     <div class="section-head">
       <h3>Files in My Drive</h3>
       <a class="linkish" href="#files" data-route="files">Browse all files</a>
@@ -981,6 +995,10 @@ function renderDashboard() {
   return appShell('Dashboard', 'Dashboard', '', body);
 }
 
+function filterSelect(key,label,options) {
+  return `<label>${label} <select data-filter="${key}">${options.map(([value,name]) =>
+    `<option value="${value}" ${files[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
+}
 function renderFiles() {
   const busy = files.status === 'idle' || files.status === 'loading';
   const folder = files.path[files.path.length - 1];
@@ -990,7 +1008,7 @@ function renderFiles() {
   if (busy) list = loadingTable();
   else if (files.status === 'error') list = problemCard(files.error, 'files');
   else if (!files.items.length) {
-    list = searching || files.kind
+    list = searching || filterKeys.some(key => files[key])
       ? `<div class="card empty-state compact-empty">
            <div class="empty-mark neutral-empty">0</div>
            <h2>No matching resources.</h2>
@@ -1012,6 +1030,13 @@ function renderFiles() {
         ${[['', 'All resources'], ['file', 'Files'], ['folder', 'Folders']].map(([value, name]) =>
           `<option value="${value}" ${files.kind === value ? 'selected' : ''}>${name}</option>`).join('')}
       </select>
+      ${filterSelect('sort','Sort',[['','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+      <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
+      <details class="advanced" ${files.before || files.mime ? 'open' : ''}><summary>${esc(labels.advanced || 'Advanced filters')}</summary>
+        ${filterSelect('mime','File format',[['','Any format'],['application/pdf','PDF'],['text/plain','Plain text'],['application/vnd.google-apps.document','Google Doc']])}
+        <label>Through (UTC) <input type="date" data-filter="before" value="${esc(files.before || '')}"></label>
+      </details>
+      ${filterKeys.some(key => files[key]) ? '<button class="btn btn-light" data-reset-filters>Reset filters</button>' : ''}
       ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : ''}
       <div class="toolbar-spacer"></div>
 
@@ -1188,6 +1213,10 @@ async function start() {
     currentUser = null;
     if (error.code !== 'NOT_LOGGED_IN') pendingNotice = error.message;
   }
+  [labels, buildCommit] = await Promise.all([
+    fetch('/locales/en.json').then(r => r.json()).catch(() => ({})),
+    api('/release').then(r => r.commit).catch(() => null)
+  ]);
   handleNotice();
   syncLocation();
 }

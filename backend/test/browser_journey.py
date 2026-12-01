@@ -70,7 +70,7 @@ def journey(browser, width):
     assert Path(downloaded.value.path()).read_bytes() == b"A synthetic CRiB text file.\n"
     page.get_by_role("link", name="Back to files", exact=True).click()
     expect(page.get_by_role("heading", name="Search results")).to_be_visible()
-    page.get_by_role("link", name="Alpha 0.1.0-alpha.1").click()
+    page.get_by_role("link", name="Alpha 0.1.0-alpha.2").click()
     expect(page.get_by_role("heading", name="Changelog")).to_be_visible()
     page.get_by_role("link", name="Back to CRiB").click()
     page.get_by_role("link", name="Connected providers", exact=True).click()
