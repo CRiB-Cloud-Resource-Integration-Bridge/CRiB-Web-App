@@ -145,3 +145,24 @@ function footer(version) {
   return `<footer class="global-footer"><span>CRiB · ${esc(version)}</span><nav aria-label="Footer">
     <a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Service</a><a href="#changelog">Changelog</a><a href="#help">Help &amp; feedback</a></nav></footer>`;
 }
+
+function choiceMenu(label,key,current,options) {
+  return `<details class="action-menu choice-menu" data-choice-menu="${key}">
+    <summary class="btn btn-light" aria-label="${esc(label)}">${esc(options.find(([value]) => value === current)?.[1] || label)} ${icon('chevron-down')}</summary>
+    <div class="menu-panel" role="group" aria-label="${esc(label)}">${options.map(([value,text]) =>
+      `<button type="button" data-choice="${key}" data-value="${value}" aria-pressed="${current === value}">${esc(text)}${current === value ? icon('check') : ''}</button>`).join('')}</div>
+  </details>`;
+}
+
+document.addEventListener('keydown', event => {
+  const menu = event.target.closest('.choice-menu[data-choice-menu]');
+  if (!menu || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  menu.open = true;
+  const options = [...menu.querySelectorAll('button')];
+  const index = options.indexOf(event.target);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+    : event.key === 'ArrowDown' ? (index + 1) % options.length
+    : index <= 0 ? options.length - 1 : index - 1;
+  options[next]?.focus();
+});

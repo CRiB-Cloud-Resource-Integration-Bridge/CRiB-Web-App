@@ -174,20 +174,20 @@ function renderDriveResult() {
   const selector = '[data-search-form] input';
   const search = document.querySelector(selector);
   const searchFocused = document.activeElement === search;
-  const filterFocused = document.activeElement?.matches('[data-kind]');
+  const choiceFocus = document.activeElement?.closest('[data-choice-menu]')?.dataset.choiceMenu;
   render();
   const replacement = document.querySelector(selector);
   if (search && replacement) {
     replacement.value = search.value;
     if (searchFocused) replacement.focus();
   }
-  if (filterFocused) document.querySelector('[data-kind]')?.focus();
+  if (choiceFocus) document.querySelector(`[data-choice-menu="${choiceFocus}"] summary`)?.focus();
 }
 
 let restoredLocation = '';
 let locationRevision = 0;
 let lastFileStep = 0;
-const filterKeys = ['kind', 'mime', 'after', 'before', 'sort'];
+const filterKeys = ['kind', 'mime', 'after', 'before', 'sort', 'placement'];
 
 function fileLocation(itemId = '') {
   const params = new URLSearchParams();
@@ -490,6 +490,19 @@ function bindActions() {
     render();
     document.querySelector('[data-view][aria-pressed=true]').focus();
   });
+  document.querySelectorAll('[data-choice]').forEach(option => option.onclick = () => {
+    const {choice,value} = option.dataset;
+    if (choice === 'criterion') setSort(value,direction());
+    else if (choice === 'direction') setSort(criterion(),value);
+    else files[choice] = value;
+    browse(files.path, files.query);
+    document.querySelector(`[data-choice-menu="${choice}"] summary`)?.focus();
+  });
+  document.querySelectorAll('[data-sort-heading]').forEach(button => button.onclick = () => {
+    const by = button.dataset.sortHeading;
+    setSort(by, by === criterion() && direction() === 'asc' ? 'desc' : 'asc');
+    browse(files.path,files.query);
+  });
   document.querySelectorAll('[data-filter]').forEach(field => field.onchange = () => {
     files[field.dataset.filter] = field.value;
     browse(files.path, files.query);
@@ -646,10 +659,23 @@ function appShell(active, title, subtitle, body, actions = '', searchPlaceholder
 }
 
 let gridView = false;
+function criterion() { return ['newest','oldest'].includes(files.sort) ? 'date' : 'name'; }
+function direction() { return ['newest','descending'].includes(files.sort) ? 'desc' : 'asc'; }
+function setSort(by, order) {
+  files.sort = by === 'date' ? (order === 'desc' ? 'newest' : 'oldest') : (order === 'desc' ? 'descending' : 'name');
+  files.placement ||= 'first';
+}
+function sortHeading(label, by) {
+  if (currentRoute() !== 'files') return label;
+  const current = criterion() === by;
+  const order = direction() === 'asc' ? 'ascending' : 'descending';
+  return `<button data-sort-heading="${by}" aria-label="Sort by ${label}${current ? ', '+order : ''}">${label}${current ? icon(direction() === 'asc' ? 'arrow-up' : 'arrow-down') : ''}</button>`;
+}
+
 function fileTable(items) {
   return `
     <div class="table ${gridView && currentRoute() === 'files' ? 'grid-view' : ''}">
-      <div class="table-row table-head"><div>Name</div><div>Type</div><div class="row-date">Modified</div><div class="row-size">Size</div><div>Actions</div></div>
+      <div class="table-row table-head"><div>${sortHeading('Name','name')}</div><div>Type</div><div class="row-date">${sortHeading('Modified','date')}</div><div class="row-size">Size</div><div>Actions</div></div>
       ${items.map(item => resourceRow(item,typeInfo(item)[0],formatDate(item.modifiedAt),formatSize(item.size))).join('')}
     </div>
   `;
@@ -959,26 +985,23 @@ function renderFiles() {
 
   const body = `
     ${locationToolbar()}
-    <div class="toolbar">
+    <div class="toolbar file-toolbar">
       <div class="file-filters">
-      <label for="resource-kind">Type</label>
-      <select class="search-box" id="resource-kind" data-kind>
-        ${[['', 'All resources'], ['file', 'Files'], ['folder', 'Folders']].map(([value, name]) =>
-          `<option value="${value}" ${files.kind === value ? 'selected' : ''}>${name}</option>`).join('')}
-      </select>
-
-      <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
-      <details class="advanced" ${files.before || files.mime ? 'open' : ''}><summary>${esc(labels.advanced || 'Advanced filters')}</summary>
+      ${choiceMenu('Type','kind',files.kind,[['','All resources'],['file','Files'],['folder','Folders']])}
+      <details class="action-menu choice-menu advanced" ${files.before || files.mime ? 'open' : ''}><summary class="btn btn-light">Advanced filters</summary><div class="menu-panel filter-panel">
         ${filterSelect('mime','File format',[['','Any format'],['application/pdf','PDF'],['text/plain','Plain text'],['application/vnd.google-apps.document','Google Doc']])}
+        <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
         <label>Through (UTC) <input type="date" data-filter="before" value="${esc(files.before || '')}"></label>
-      </details>
+      </div></details>
       ${filterKeys.some(key => files[key]) ? '<button class="btn btn-light" data-reset-filters>Reset filters</button>' : ''}
       ${searching ? tag(`Search: ${esc(files.query)}`, 'violet') + `<a class="tag" href="#files" data-clear-search>Clear search ✕</a>` : ''}
       </div><div class="file-order">
-        ${filterSelect('sort','Sort',[['','Folders first'],['name','Name A–Z'],['descending','Name Z–A'],['newest','Newest first'],['oldest','Oldest first']])}
+        ${choiceMenu('Sort by','criterion',criterion(),[['name','Name'],['date','Date modified']])}
+        ${choiceMenu('Direction','direction',direction(),[['asc','Ascending'],['desc','Descending']])}
+        ${choiceMenu('Folder placement','placement',files.placement || 'first',[['first','Folders first'],['mixed','Mixed with files']])}
         <div class="view-switch" role="group" aria-label="File view">
-          <button data-view="list" aria-label="List view" aria-pressed="${!gridView}">List</button>
-          <button data-view="grid" aria-label="Grid view" aria-pressed="${gridView}">Grid</button>
+          <button data-view="list" aria-label="List view" aria-pressed="${!gridView}">${icon('list')}<span>List</span></button>
+          <button data-view="grid" aria-label="Grid view" aria-pressed="${gridView}">${icon('layout-grid')}<span>Grid</span></button>
         </div></div>
 
     </div>
