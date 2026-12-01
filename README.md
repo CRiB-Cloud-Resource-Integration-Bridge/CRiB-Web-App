@@ -14,17 +14,17 @@ Use Node.js 22 or later and PostgreSQL 17 or a compatible version. Create a disp
 
 From `backend/`, run `npm ci`. Set `DATABASE_URL`, `SESSION_SECRET`, and `TOKEN_ENCRYPTION_KEY` privately. Generate an independent 32-byte base64 encryption key for local use with `node -p "require('node:crypto').randomBytes(32).toString('base64')"`. Use a separate random session secret. Keep both keys stable for an existing database. Set `FRONTEND_URL` to the origin you will open in the browser.
 
-Start the server with `npm start` and open the configured origin. `/healthz` checks the process and `/readyz` checks PostgreSQL. Google sign-in and Drive require the existing `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` configuration. For an isolated fixture setup and release checks, see [Alpha 3 release verification](docs/ALPHA3-VERIFICATION.md).
+Start the server with `npm start` and open the configured origin. `/healthz` checks the process and `/readyz` checks PostgreSQL. Google sign-in and Drive require the existing `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` configuration. For an isolated fixture setup and release checks, see [Alpha 4 release verification](docs/ALPHA4-VERIFICATION.md).
 
 Production uses Render Free for Node.js, Neon Free for PostgreSQL, and Google Cloud for OAuth. Keep the existing Render root, start command, environment settings, and callback URL when reviewing the alpha. Deployment remains a separate maintainer action.
 
 [Windows PowerShell demo and tests](docs/WINDOWS.md) · [Architecture](docs/ARCHITECTURE.md) · [Approval, deployment and rollback](docs/CUTOVER.md) · [Roadmap and transfer investigation](docs/ROADMAP.md)
 
-## Reviewing Alpha 3
+## Reviewing Alpha 4
 
 After starting the local demo, open [Design Lab](http://127.0.0.1:18402/__design) or [Visual sitemap](http://127.0.0.1:18402/__sitemap). Both use synthetic examples and work without a signed-in account.
 
-[Feature and defect register](docs/ALPHA3-REGISTER.md) · [Synthetic screenshots](docs/screenshots/alpha3/) · [Changelog](CHANGELOG.md)
+[Feature and defect register](docs/ALPHA4-REGISTER.md) · [Synthetic screenshots](docs/screenshots/alpha4/) · [Changelog](CHANGELOG.md)
 
 ### Assessment 2 server-side technology note (draft)
 

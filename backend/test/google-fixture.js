@@ -68,7 +68,7 @@ google.googleFetch = async (url, options) => {
         let items = [folder, owned, restricted, nested, longFile, {...owned,id:'fixture-readme-123',name:'README.md',mimeType:'text/markdown',modifiedTime:'2026-12-03T00:00:00.000Z'},
             ...['West','East','South','North'].map(sampleFolder), {...owned,id:'many-file-123',name:'A',parents:['fixture-many-123']}];
         const parent = query.match(/'([^']+)' in parents/)?.[1];
-        if (/^fixture-size-\d+$/.test(parent || '')) {
+        if (/^fixture-size-\d+$/.test(parent || '') || parent === 'fixture-expired-101') {
             const count = Number(parent.split('-').at(-1));
             items = Array.from({length:count}, (_, index) => ({...owned,id:'large-resource-'+index,
                 name:String(index).padStart(3,'0'), parents:[parent], mimeType:index%3===0 ? folderMime : owned.mimeType}));
@@ -85,10 +85,10 @@ google.googleFetch = async (url, options) => {
         if (before) items = items.filter(item => item.modifiedTime < before);
         const [field, direction] = searchParams.get('orderBy').split(' ');
         items.sort((a,b) => String(a[field] || '').localeCompare(String(b[field] || '')) * (direction === 'desc' ? -1 : 1));
-        const size = parent?.startsWith('fixture-size-') ? Number(searchParams.get('pageSize')) : 3;
+        const size = parent?.startsWith('fixture-size-') || parent === 'fixture-expired-101' ? Number(searchParams.get('pageSize')) : 3;
         const token = searchParams.get('pageToken');
         const prefix = 'Drive cursor +/&?:% ü ' + query + ' | ' + searchParams.get('orderBy') + ' | ' + searchParams.get('pageSize') + ' | ';
-        if (token && (!token.startsWith(prefix) || process.env.CRIB_FIXTURE_EXPIRE_PAGES === '1')) {
+        if (token && (!token.startsWith(prefix) || parent === 'fixture-expired-101')) {
             return Response.json({error:{message:'Invalid page token'}},{status:400});
         }
         const start = token ? Number(token.slice(prefix.length)) : 0;

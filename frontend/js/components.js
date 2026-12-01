@@ -106,6 +106,12 @@ function fitActionMenu(menu) {
   const above = anchor.top - Math.max(0, pane?.top || 0);
   const below = Math.min(innerHeight, pane?.bottom ?? innerHeight) - anchor.bottom;
   const panel = menu.querySelector('.menu-panel');
+  panel.style.translate = '';
+  const bounds = panel.getBoundingClientRect();
+  const left = Math.max(8, pane?.left || 0);
+  const right = Math.min(document.documentElement.clientWidth - 8, pane?.right ?? innerWidth);
+  const shift = Math.max(0,left-bounds.left) - Math.max(0,bounds.right-right);
+  if (shift) panel.style.translate = shift + 'px';
   const up = below < panel.scrollHeight + 8 && above > below;
   menu.classList.toggle('opens-up', up);
   panel.style.maxHeight = Math.max(44, (up ? above : below) - 8) + 'px';

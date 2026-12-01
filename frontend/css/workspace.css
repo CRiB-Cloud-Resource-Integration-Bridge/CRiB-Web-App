@@ -147,7 +147,6 @@ select { padding:8px; border-radius:8px; border:1px solid var(--border); backgro
 .auth-right { background:var(--ink-panel); color:var(--on-ink); padding:clamp(28px,6vw,90px); display:grid; align-items:center; }
 .auth-content p { color:var(--on-ink-muted); }
 .auth-orb { pointer-events:none; }
-.auth-right .auth-orb { opacity:.28; }
 .auth-right .feature-row { border-color:#686676; }
 [data-theme=dark] .authz-wrap { background:var(--primary-soft); }
 [data-theme=dark] :is(.empty-mark,.check) { color:#26310a; }
@@ -253,7 +252,6 @@ select:hover { border-color:var(--primary); }
 .table-head .ui-icon { width:14px; height:14px; margin-inline-start:5px; }
 .view-switch .ui-icon { width:17px; height:17px; }
 [data-style=standard] .view-switch span:not(.ui-icon),[data-style=minimal] .view-switch .ui-icon { display:none; }
-.auth-right .auth-orb { opacity:1; }
 .icon-list { --glyph:url("/icons/list.svg"); }
 .icon-layout-grid { --glyph:url("/icons/layout-grid.svg"); }
 .icon-check { --glyph:url("/icons/check.svg"); }
@@ -262,4 +260,3 @@ select:hover { border-color:var(--primary); }
 .release-card + .release-card { margin-top:1rem; }
 .reading section { margin-block:1.75rem; }
 .reading section h2 { font-size:1.15rem; }
-.auth-right .auth-orb { opacity:1; }

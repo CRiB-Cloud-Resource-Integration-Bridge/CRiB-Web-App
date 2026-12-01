@@ -975,7 +975,7 @@ function renderFiles() {
     <div class="toolbar file-toolbar">
       <div class="file-filters">
       ${choiceMenu('Type','kind',files.kind,[['','All resources'],['file','Files'],['folder','Folders']])}
-      <details class="action-menu choice-menu advanced" ${files.before || files.mime ? 'open' : ''}><summary class="btn btn-light">Advanced filters</summary><div class="menu-panel filter-panel">
+      <details class="action-menu choice-menu advanced"><summary class="btn btn-light">Advanced filters</summary><div class="menu-panel filter-panel">
         ${filterSelect('mime','File format',[['','Any format'],['application/pdf','PDF'],['text/plain','Plain text'],['application/vnd.google-apps.document','Google Doc']])}
         <label>Modified since (UTC) <input type="date" data-filter="after" value="${esc(files.after || '')}"></label>
         <label>Through (UTC) <input type="date" data-filter="before" value="${esc(files.before || '')}"></label>

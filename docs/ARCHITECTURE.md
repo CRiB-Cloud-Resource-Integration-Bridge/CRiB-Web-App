@@ -19,3 +19,7 @@ The active frontend loads local Lucide icons, shared vanilla components and a sm
 Drive defines its `folder` ordering key as the parent folder ID. CRiB groups mixed listings using separate folder and non-folder MIME queries ordered by name. Its continuation token carries the current group and Drive’s token; explicit sorts and type filters use a single provider query. Search and date restrictions apply to both groups. [Drive list parameters](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
 
 Drive returns integer byte counts for account quota and file sizes. The interface uses decimal units consistently: 1 KB = 1,000 B and 1 GB = 1,000,000,000 B. Google’s branded plan label and rounding can differ from this calculation. A binary GiB is 1,073,741,824 B. The transfer admission limit is still exactly 20 MiB (20,971,520 B). [Drive storage quota](https://developers.google.com/workspace/drive/api/reference/rest/v3/about#storagequota)
+
+## Alpha 4 listing continuation
+
+Drive tokens remain opaque. The API returns a base64url cursor with an HMAC bound to the account, connection and normalized query. It carries the provider token, stream and page size. A rejected provider continuation preserves the visible list until the user restarts it. Cursors from previous deployments or connections require a fresh listing. Continuations and provider results are transient.

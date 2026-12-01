@@ -21,6 +21,8 @@ const catalogue = [
   ['ICON-001-A','Branding','Workspace actions','current',['folder','file','cloud','settings','search','ellipsis'].map(icon).join(' ')],
   ['BTN-002-A','Controls','Provider actions','current','<button class="btn btn-light" data-demo>Browse files</button> <button class="btn btn-danger" data-demo>Disconnect</button>'],
   ['FORM-001-A','Forms','Search resources','current','<form data-search-demo class="workspace-search"><input type="search" class="search-box" aria-label="Sample filename" placeholder="Search files"><button class="btn btn-light">Search</button></form>'],
+  ['SORT-001-A','Controls','Folder placement','current',choiceMenu('Folder placement','placement','first',[['first','Folders first'],['mixed','Mixed with files']])],
+  ['SORT-001-B','Controls','Sort direction','current',choiceMenu('Direction','direction','desc',[['asc','Ascending'],['desc','Descending']])],
   ['FORM-002-A','Forms','Filter by type','current','<label>Type <select><option>All resources</option><option>Files</option><option>Folders</option></select></label>'],
   ['FORM-002-B','Forms','Date range','current','<details class="advanced"><summary>Advanced filters</summary><label>Modified since (UTC) <input type="date"></label></details>'],
   ['NAV-001-A','Navigation','Workspace destinations','current','<nav class="demo-nav"><a class="nav-item active" href="#dashboard">'+icon('layout-dashboard')+' Dashboard</a><a class="nav-item" href="#files">'+icon('folder')+' My files</a></nav>'],
@@ -74,6 +76,13 @@ if (location.pathname === '/__sitemap') {
   };
   review.onclick = event => {
     const target=event.target;
+    const option = target.closest('[data-choice]');
+    if (option) {
+      const menu = option.closest('details');
+      menu.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed',String(button===option)));
+      menu.open=false;
+      menu.querySelector('summary').focus();
+    }
     if (target.closest('[data-confirm]')) review.querySelector('dialog').showModal();
     if (target.closest('[data-dismiss]')) target.closest('.notice').hidden=true;
     if (target.closest('a')) event.preventDefault();

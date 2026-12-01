@@ -72,6 +72,11 @@ test('PostgreSQL sessions, Google sign-in and Drive stay scoped to the current a
             assert.deepEqual(resources.map(item=>Number(item.name)),expected);
         }
     }
+    const expiredPath = '/auth/drive/files?folderId=fixture-expired-101&placement=mixed';
+    const initial = await (await alice(expiredPath,200)).json();
+    const expiredPage = await (await alice(expiredPath + '&pageToken=' + encodeURIComponent(initial.nextPageToken),409)).json();
+    assert.equal(expiredPage.error.code,'PAGE_EXPIRED');
+    assert.deepEqual(await (await alice(expiredPath,200)).json(),initial);
     const grouped = await (await alice('/auth/drive/files?folderId=fixture-many-123',200)).json();
     assert.deepEqual(grouped.items.map(i => i.name), ['East','North','South']);
     await alice('/auth/drive/files?folderId=fixture-other-123&pageToken=' + encodeURIComponent(grouped.nextPageToken),400);
