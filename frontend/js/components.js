@@ -1,7 +1,7 @@
 'use strict';
 
 function icon(name) {
-  return `<img class="ui-icon" src="/icons/${name}.svg" alt="" width="20" height="20">`;
+  return `<span aria-hidden="true" class="ui-icon icon-${name}"></span>`;
 }
 
 function providerOverview(status) {
