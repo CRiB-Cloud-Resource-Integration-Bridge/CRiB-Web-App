@@ -141,6 +141,7 @@ async function loadFiles({ append = false } = {}) {
   files.status = append ? files.status : 'loading';
   files.loadingMore = append;
   files.error = null;
+  files.pageError = null;
 
   const params = new URLSearchParams();
   if (files.query) params.set('q', files.query);
@@ -151,13 +152,18 @@ async function loadFiles({ append = false } = {}) {
   try {
     const data = await api(`/auth/drive/files?${params}`);
     if (request !== files.request) return;
-    files.items = append ? files.items.concat(data.items) : data.items;
+    files.items = append ? [...new Map([...files.items, ...data.items].map(item => [item.id,item])).values()] : data.items;
     files.nextPageToken = data.nextPageToken;
     files.status = 'ready';
   } catch (error) {
     if (request !== files.request || !currentUser) return;
-    files.status = 'error';
-    files.error = error.message;
+    if (append) {
+      files.pageError = error.message;
+      files.restartPage = ['PAGE_EXPIRED','INVALID_PAGE'].includes(error.code);
+    } else {
+      files.status = 'error';
+      files.error = error.message;
+    }
     await handleDriveProblem(error);
   }
   files.loadingMore = false;
@@ -276,7 +282,7 @@ async function syncLocation() {
   files.query = (params.get('q') || '').slice(0,100);
   for (const key of filterKeys) files[key] = params.get(key) || '';
   files.request++;
-  files.items = []; files.nextPageToken = null; files.loadingMore = false; files.status = 'idle';
+  files.pageError = null; files.items = []; files.nextPageToken = null; files.loadingMore = false; files.status = 'idle';
   const id = params.get('item');
   if (currentRoute() === 'details' && !id) { history.replaceState(null,'',fileLocation()); return syncLocation(); }
   if (id && files.selected?.id !== id) {
@@ -478,6 +484,7 @@ async function downloadFile(event, item = files.selected) {
 }
 
 function bindActions() {
+  document.querySelector('[data-restart-listing]')?.addEventListener('click', () => browse(files.path, files.query));
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => {
     gridView = button.dataset.view === 'grid';
     render();
@@ -946,7 +953,7 @@ function renderFiles() {
       : `<div class="notice">This folder is empty.</div>`;
   } else {
     list = fileTable(files.items) + (files.nextPageToken
-      ? `<div class="load-more"><button class="btn btn-light" type="button" data-load-more ${files.loadingMore ? 'disabled' : ''}>${files.loadingMore ? 'Loading…' : 'Load more'}</button></div>`
+      ? `<div class="load-more"><button class="btn btn-light" type="button" data-load-more ${files.loadingMore || (files.pageError && files.restartPage) ? 'disabled' : ''}>${files.loadingMore ? 'Loading…' : 'Load more'}</button></div>`
       : '');
   }
 
@@ -977,6 +984,8 @@ function renderFiles() {
     </div>
 
     ${list}
+    ${files.pageError ? `<div class="notice" role="status">${esc(files.pageError)}
+      ${files.restartPage ? '<button class="btn btn-light" data-restart-listing>Restart listing</button>' : ''}</div>` : ''}
   `;
 
   const title = searching ? 'Search results' : files.path.length > 1 ? esc(folder.name) : 'My files';

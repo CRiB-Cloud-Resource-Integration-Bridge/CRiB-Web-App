@@ -1,5 +1,6 @@
 'use strict';
 
+const {createHmac, timingSafeEqual} = require('node:crypto');
 const express = require('express');
 const google = require('./googleHelper');
 
@@ -99,6 +100,9 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
             if (reason === 'accessNotConfigured') {
                 throw new HttpError(503, 'GOOGLE_NOT_CONFIGURED', 'The Google Drive API is not enabled in your Google Cloud project.');
             }
+            if (options.continuation && [400,410].includes(res.status)) {
+                throw new HttpError(409, 'PAGE_EXPIRED', 'This listing has changed. Restart the listing to continue.');
+            }
             if (res.status === 404 && options.resource) {
                 throw new HttpError(404, 'FILE_NOT_FOUND', 'This file is unavailable.');
             }
@@ -190,8 +194,8 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         if (q !== undefined && (typeof q !== 'string' || q.length < 1 || q.length > 100)) {
             return fail(res, 400, 'INVALID_QUERY', 'q must be 1-100 characters.');
         }
-        if (pageToken !== undefined && (typeof pageToken !== 'string' || !/^[A-Za-z0-9_\-.~+/=]{1,2002}$/.test(pageToken))) {
-            return fail(res, 400, 'INVALID_PAGE', 'pageToken is not valid.');
+        if (pageToken !== undefined && (typeof pageToken !== 'string' || !/^[A-Za-z0-9_-]{1,12000}\.[A-Za-z0-9_-]{43}$/.test(pageToken))) {
+            return fail(res, 400, 'INVALID_PAGE', 'Restart the listing to continue.');
         }
 
         if (kind !== undefined && !['file', 'folder'].includes(kind)) {
@@ -201,9 +205,11 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         const where = q !== undefined ? `name contains '${escapeDriveText(q)}'` : `'${folderId}' in parents`;
         const clauses = [where, 'trashed = false'];
         if (kind) clauses.push(`mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'`);
-        const {mime, after, before, sort = 'folders'} = req.query;
+        const {mime, after, before, sort = 'folders', placement} = req.query;
         const orders = {folders:'name', name:'name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
         if (typeof sort !== 'string' || !Object.hasOwn(orders, sort)) return fail(res, 400, 'INVALID_SORT', 'Unknown sort order.');
+        if (placement !== undefined && !['first','mixed'].includes(placement)) return fail(res, 400, 'INVALID_SORT', 'Unknown folder placement.');
+        const grouped = (placement ? placement === 'first' : sort === 'folders') && !kind && !mime;
         if (mime !== undefined) {
             if (!['application/pdf','text/plain','application/vnd.google-apps.document'].includes(mime)) return fail(res, 400, 'INVALID_TYPE', 'Unknown file type.');
             clauses.push(`mimeType = '${mime}'`);
@@ -223,28 +229,39 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
             pageSize: '50',
             orderBy: orders[sort],
         };
-        async function listPage(group, token, size) {
-            const params = {...query, pageSize: String(size)};
+        const grant = await store.getDrive(req.user.id);
+        const context = JSON.stringify([req.user.id,grant?.refreshTokenEnc,query.q,query.orderBy,grouped]);
+        const sign = payload => createHmac('sha256', process.env.SESSION_SECRET)
+            .update('drive-page-v1\0').update(context).update('\0').update(payload).digest('base64url');
+        function cursor(group, token, size = 50) {
+            const payload = Buffer.from(JSON.stringify({group,token,size})).toString('base64url');
+            return payload + '.' + sign(payload);
+        }
+        let position = {group: grouped ? 'd' : null, token: null};
+        if (pageToken) {
+            const [payload, signature] = pageToken.split('.');
+            if (!timingSafeEqual(Buffer.from(signature), Buffer.from(sign(payload)))) {
+                return fail(res, 400, 'INVALID_PAGE', 'Restart the listing to continue.');
+            }
+            position = JSON.parse(Buffer.from(payload,'base64url').toString());
+        }
+
+        // Each stream uses a consistent page size and its own opaque Google token.
+        async function listPage(group, token, size = 50) {
+            const params = {...query,pageSize:String(size)};
             if (group) params.q += ` and mimeType ${group === 'd' ? '=' : '!='} '${FOLDER_MIME}'`;
             if (token) params.pageToken = token;
-            const data = await driveGet(req.user.id, '/files', params);
+            const data = await driveGet(req.user.id, '/files', params, {continuation: Boolean(token)});
             return {items:(data.files || []).map(resource), nextPageToken:data.nextPageToken || null};
         }
-        // Drive's "folder" sort key orders parent IDs. Exhaust the folder query
-        // before starting the file query, keeping Drive's own name order in both.
-        if (sort !== 'folders' || kind || mime) return res.json(await listPage(null, pageToken, 50));
-        if (pageToken && !/^[df]\./.test(pageToken)) return fail(res, 400, 'INVALID_PAGE', 'Restart this listing.');
-        let items = [];
-        const token = pageToken?.slice(2);
-        if (!pageToken?.startsWith('f.')) {
-            const folders = await listPage('d', token, 50);
-            items = folders.items;
-            if (folders.nextPageToken || items.length === 50) {
-                return res.json({items, nextPageToken:folders.nextPageToken ? 'd.' + folders.nextPageToken : 'f.'});
-            }
+        const {group,token,size} = position;
+        const page = await listPage(group,token,size);
+        if (group === 'd' && !page.nextPageToken && page.items.length < 50) {
+            const remaining = 50 - page.items.length;
+            const files = await listPage('f',null,remaining);
+            return res.json({items:page.items.concat(files.items),nextPageToken:files.nextPageToken ? cursor('f',files.nextPageToken,remaining) : null});
         }
-        const files = await listPage('f', pageToken?.startsWith('f.') ? token : null, 50 - items.length);
-        return res.json({items:items.concat(files.items), nextPageToken:files.nextPageToken ? 'f.' + files.nextPageToken : null});
+        return res.json({items:page.items,nextPageToken:page.nextPageToken ? cursor(group,page.nextPageToken,size) : group === 'd' ? cursor('f',null) : null});
     });
 
     router.get('/items/:id', requireLogin, async (req, res) => {
