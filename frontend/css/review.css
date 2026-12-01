@@ -1,0 +1,17 @@
+.map-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block:1rem; }
+.map-controls button { border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:9px; padding:8px 14px; }
+#route-canvas { display:block; width:100%; height:clamp(300px,65dvh,780px); background:var(--surface); border-radius:18px; border:1px solid var(--border); touch-action:none; cursor:grab; }
+#route-canvas:active { cursor:grabbing; }
+.map-group rect { fill:var(--surface-soft); }
+.map-group text,.map-ref { fill:var(--muted); font:12px system-ui; }
+.map-edges path { fill:none; stroke:var(--muted); stroke-width:1.4; }
+#arrow path { fill:var(--muted); }
+.selected .map-edges path:not(.related) { opacity:.13; }
+.map-edges path.related { stroke:var(--primary); stroke-width:3; }
+.map-node { cursor:pointer; }
+.map-node rect { fill:var(--surface); stroke:var(--border); stroke-width:1.5; }
+.map-node text { fill:var(--text); font:600 14px system-ui; }
+.map-node .map-ref { fill:var(--muted); font:10px system-ui; }
+.map-node[data-planned=true] rect { stroke-dasharray:5 4; }
+.map-node:is(:focus-visible,[aria-pressed=true]) rect { fill:var(--primary-soft); stroke:var(--primary); }
+#review dt { font-weight:700; margin-top:.8rem; }

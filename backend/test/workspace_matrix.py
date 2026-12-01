@@ -130,8 +130,27 @@ def run(browser):
             page.get_by_role("searchbox").fill("TXT-001-B")
             expect(page.locator("article.card:visible")).to_have_count(1)
         else:
-            page.get_by_label("Map size").select_option("Large")
-            expect(page.locator("#review")).to_have_attribute("data-size","Large")
+            canvas = page.locator("#route-canvas")
+            original = canvas.get_attribute("viewBox")
+            page.get_by_role("button",name="Zoom in").click()
+            zoomed = canvas.get_attribute("viewBox")
+            assert original != zoomed
+            canvas.focus()
+            page.keyboard.press("ArrowRight")
+            assert canvas.get_attribute("viewBox") != zoomed
+            box = canvas.bounding_box()
+            page.mouse.move(box["x"]+8, box["y"]+8)
+            page.mouse.down()
+            previous = canvas.get_attribute("viewBox")
+            page.mouse.move(box["x"]+48,box["y"]+28,steps=4)
+            page.mouse.up()
+            assert canvas.get_attribute("viewBox") != previous
+            page.get_by_role("button",name="Fit to view").click()
+            assert canvas.get_attribute("viewBox") == original
+            page.locator('[data-node="files"]').click()
+            expect(page.locator("#node-info")).to_contain_text("File details")
+            page.get_by_role("button",name="Reset",exact=True).click()
+            assert canvas.get_attribute("viewBox") == original
         assert not calls
         page.remove_listener("request",check_request)
     assert page.locator('a[href^="/__"]').count() == 0

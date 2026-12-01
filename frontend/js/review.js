@@ -18,22 +18,8 @@ const catalogue = [
   ['UI-008-A','Typography','Heading and supporting label','approved','<h3>Cloud connections</h3><p class="muted">Google Drive · Read-only</p>'],
   ['PAGE-003-A','Layout','Narrow file name','approved','<div class="sample-file">'+icon('file')+' Quarterly planning · 資料 · revised.txt</div>']
 ];
-const paths = [
-  ['Public','Landing','Sign in / Register','Dashboard or connect storage'],
-  ['Public','Footer','Privacy / Terms / Help / Changelog','Return to workspace'],
-  ['Account','Profile menu','Settings','Appearance / Account'],
-  ['Workspace','Dashboard','My files','Folder → File details → My files'],
-  ['Connections','Cloud connections','Provider selection','Authorize → Google consent → Connections'],
-  ['External','Sign in','Google authentication','CRiB callback → Dashboard'],
-  ['Recovery','Expired connection','Reconnect','Google consent → Connections'],
-  ['Planned','File details','Provider-native previews','Future release']
-];
 if (location.pathname === '/__sitemap') {
-  review.innerHTML = '<h1>Visual sitemap</h1><p>Follow each route from left to right. Dashed rows indicate planned features.</p><label>Map size <select id="scale"><option>Comfortable</option><option>Compact</option><option>Large</option></select></label><div class="route-map">'+paths.map(([group,entry,step,end],i) =>
-    `<article class="card route-line ${group === 'Planned' ? 'planned' : ''}"><small>MAP-00${i+1} · ${group}</small>
-       <strong>${entry}</strong><span>→</span><strong>${step}</strong><span>→</span><strong>${end}</strong></article>`).join('')+'</div>';
-  document.querySelector('#scale').onchange = event => review.dataset.size = event.target.value;
-
+  renderSitemap(review);
 } else {
   review.innerHTML = '<h1>Design Lab</h1><p>Synthetic component examples for team review.</p><label>Find a component <input type="search" id="find"></label><p role="status" id="result"></p><div class="map">'+catalogue.map(([id,group,name,status,markup]) =>
     `<article class="card"><small>${id} · ${group} · ${status}</small><h2>${name}</h2>${markup}</article>`).join('')+'</div>';
