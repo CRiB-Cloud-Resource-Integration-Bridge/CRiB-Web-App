@@ -49,3 +49,4 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python test/browser_journey.py
+          python test/workspace_matrix.py

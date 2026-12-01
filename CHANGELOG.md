@@ -1,13 +1,5 @@
 # Changelog
 
-## 0.1.0-alpha.1 · 1 December 2026
-
-- Based on Nikola's deployed Node.js and PostgreSQL implementation. The working frontend has its own directory, and the published Assessment 1 prototype remains intact.
-- Adjusted the existing layout for smaller screens and added visible search controls, accessible form labels, dismissible notices and disconnect confirmation.
-- Added a release identifier and changelog in the app, file/folder filters, and downloads for eligible binary files up to 20 MB.
-- Retained existing auth and Drive routes, connection encryption, database schema, deployment settings and Google scopes. Email delivery and recovery are deferred.
-- Release audit corrected automatic Google/email account merging, callback state consumption, disconnect/revocation feedback and provider request timeouts. Download buffers and simultaneous provider transfers are bounded. Offline regression coverage includes tablet layout, pagination, expired grants, separate Drive accounts and password preservation.
-
 ## 0.1.0-alpha.2 · 1 December 2026
 
 - Added local Lucide icons, a searchable synthetic Design Lab and an unlinked visual route map.
@@ -16,3 +8,12 @@
 - Added file navigation history, item actions, metadata lookup and compact details.
 - Added profile and account pages, device-local appearance controls, dark mode and compact minimal styling.
 - Added live account storage, UTC date range, format and sort controls, English string catalogue and release provenance.
+- Added list/grid browsing, independent row and menu controls, and synthetic UI regression evidence. Fixed wrapping of long account addresses at 320 pixels.
+
+## 0.1.0-alpha.1 · 1 December 2026
+
+- Based on Nikola's deployed Node.js and PostgreSQL implementation. The working frontend has its own directory, and the published Assessment 1 prototype remains intact.
+- Adjusted the existing layout for smaller screens and added visible search controls, accessible form labels, dismissible notices and disconnect confirmation.
+- Added a release identifier and changelog in the app, file/folder filters, and downloads for eligible binary files up to 20 MB.
+- Retained existing auth and Drive routes, connection encryption, database schema, deployment settings and Google scopes. Email delivery and recovery are deferred.
+- Release audit corrected automatic Google/email account merging, callback state consumption, disconnect/revocation feedback and provider request timeouts. Download buffers and simultaneous provider transfers are bounded. Offline regression coverage includes tablet layout, pagination, expired grants, separate Drive accounts and password preservation.

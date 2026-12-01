@@ -57,3 +57,37 @@ document.addEventListener('click', event => dismissMenus(event.target.closest('d
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') dismissMenus(null, true);
 });
+
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && ['drive.google.com', 'docs.google.com'].includes(url.host)
+      && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+
+function statCard(label, value) {
+  return `<article class="card stat-card" data-component="UI-005-A"><div class="stat-label">${label}</div><strong class="stat-value">${value}</strong></article>`;
+}
+
+
+function resourceRow(item, typeName, modified) {
+  const id = esc(item.id);
+  const url = safeUrl(item.openUrl);
+  return `<div class="table-row resource-row" data-component="UI-006-A">
+    <a class="file-cell" href="#files" data-open-item="${id}">${icon(item.kind === 'folder' ? 'folder' : 'file')}<span>${esc(item.name)}</span></a>
+    <div class="muted">${esc(typeName)}</div><div class="muted">${esc(modified)}</div>
+    <details class="action-menu"><summary aria-label="Actions for ${esc(item.name)}">${icon('ellipsis')}</summary>
+      <div class="menu-panel"><button data-inspect="${id}">Details</button>
+        ${item.kind === 'folder' ? `<button data-open-item="${id}">Open folder</button>` : ''}
+        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Drive</a><button data-copy="${id}">Copy provider link</button>` : ''}
+        ${item.canDownload ? `<button data-row-download="${id}">Download file</button>` : ''}
+      </div></details></div>`;
+}

@@ -27,7 +27,7 @@ function resource(f) {
         modifiedAt: f.modifiedTime || null,
         openUrl: f.webViewLink || null,
         canDownload: canDownload(f),
-                    parentId: f.parents?.[0] || null,
+        parentId: f.parents?.[0] || null,
     };
 }
 
@@ -202,7 +202,7 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         const clauses = [where, 'trashed = false'];
         if (kind) clauses.push(`mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'`);
         const {mime, after, before, sort = 'name'} = req.query;
-        const orders = {name:'folder,name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
+        const orders = {name:'name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
         if (typeof sort !== 'string' || !Object.hasOwn(orders, sort)) return fail(res, 400, 'INVALID_SORT', 'Unknown sort order.');
         if (mime !== undefined) {
             if (!['application/pdf','text/plain','application/vnd.google-apps.document'].includes(mime)) return fail(res, 400, 'INVALID_TYPE', 'Unknown file type.');

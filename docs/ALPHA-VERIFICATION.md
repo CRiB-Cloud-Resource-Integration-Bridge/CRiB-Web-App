@@ -1,4 +1,6 @@
-# Alpha release verification
+# Alpha 1 release verification (historical)
+
+For the current candidate see [Alpha 2 verification](ALPHA2-VERIFICATION.md).
 
 ## Compatibility
 
