@@ -16,6 +16,21 @@ function canDownload(item) {
         && Number(item.size) <= MAX_DOWNLOAD_BYTES;
 }
 
+const META_FIELDS = 'id,name,mimeType,size,modifiedTime,webViewLink,parents,capabilities(canDownload)';
+function resource(f) {
+    return {
+        id: f.id,
+        name: f.name,
+        kind: f.mimeType === FOLDER_MIME ? 'folder' : 'file',
+        mimeType: f.mimeType,
+        size: f.size ? Number(f.size) : null,
+        modifiedAt: f.modifiedTime || null,
+        openUrl: f.webViewLink || null,
+        canDownload: canDownload(f),
+        parentId: f.parents?.[0] || null,
+    };
+}
+
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 
 const escapeDriveText = (text) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -156,6 +171,17 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         return google.finish(res, 'drive_connected', 'providers');
     }
 
+    router.get('/quota', requireLogin, async (req, res) => {
+        const {storageQuota = {}} = await driveGet(req.user.id, '/about', {fields:'storageQuota(limit,usage,usageInDrive)'});
+        function bytes(value) {
+            const n = Number(value);
+            return typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(n) ? n : null;
+        }
+        const used = bytes(storageQuota.usage);
+        const limit = bytes(storageQuota.limit);
+        res.json({used, limit, available: limit === null || used === null ? null : Math.max(0, limit-used)});
+    });
+
     router.get('/files', requireLogin, async (req, res) => {
         const {folderId = 'root', q, pageToken, kind} = req.query;
         if (typeof folderId !== 'string' || !/^(root|[A-Za-z0-9_-]{10,100})$/.test(folderId)) {
@@ -173,11 +199,29 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
         }
 
         const where = q !== undefined ? `name contains '${escapeDriveText(q)}'` : `'${folderId}' in parents`;
+        const clauses = [where, 'trashed = false'];
+        if (kind) clauses.push(`mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'`);
+        const {mime, after, before, sort = 'name'} = req.query;
+        const orders = {name:'name', newest:'modifiedTime desc', oldest:'modifiedTime', descending:'name desc'};
+        if (typeof sort !== 'string' || !Object.hasOwn(orders, sort)) return fail(res, 400, 'INVALID_SORT', 'Unknown sort order.');
+        if (mime !== undefined) {
+            if (!['application/pdf','text/plain','application/vnd.google-apps.document'].includes(mime)) return fail(res, 400, 'INVALID_TYPE', 'Unknown file type.');
+            clauses.push(`mimeType = '${mime}'`);
+        }
+        for (const [day, end] of [[after,false],[before,true]]) {
+            if (day === undefined) continue;
+            const date = new Date(String(day) + 'T00:00:00.000Z');
+            if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== day || (after && before && after > before)) {
+                return fail(res, 400, 'INVALID_DATE', 'Choose a valid UTC date range.');
+            }
+            if (end) date.setUTCDate(date.getUTCDate()+1);
+            clauses.push(`modifiedTime ${end ? '<' : '>='} '${date.toISOString()}'`);
+        }
         const query = {
-            q: `${where} and trashed = false${kind ? ` and mimeType ${kind === 'folder' ? '=' : '!='} '${FOLDER_MIME}'` : ''}`,
-            fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,capabilities(canDownload))',
+            q: clauses.join(' and '),
+            fields: `nextPageToken,files(${META_FIELDS})`,
             pageSize: '50',
-            orderBy: 'folder,name',
+            orderBy: orders[sort],
         };
         if (pageToken) {
             query.pageToken = pageToken;
@@ -185,18 +229,16 @@ function createDriveConnection({store, requireLogin, fail, HttpError, oauthLimit
 
         const data = await driveGet(req.user.id, '/files', query);
         res.json({
-            items: (data.files || []).map((f) => ({
-                id: f.id,
-                name: f.name,
-                kind: f.mimeType === FOLDER_MIME ? 'folder' : 'file',
-                mimeType: f.mimeType,
-                size: f.size ? Number(f.size) : null,
-                modifiedAt: f.modifiedTime || null,
-                openUrl: f.webViewLink || null,
-                canDownload: canDownload(f),
-            })),
+            items: (data.files || []).map(resource),
             nextPageToken: data.nextPageToken || null,
         });
+    });
+
+    router.get('/items/:id', requireLogin, async (req, res) => {
+        if (!/^[A-Za-z0-9_-]{1,200}$/.test(req.params.id)) return fail(res, 400, 'INVALID_FILE', 'Invalid resource.');
+        const item = await driveGet(req.user.id, '/files/' + req.params.id, {fields: META_FIELDS + ',trashed'}, {resource: true});
+        if (item.trashed) return fail(res, 404, 'FILE_NOT_FOUND', 'Resource unavailable.');
+        res.json(resource(item));
     });
 
     let activeDownloads = 0;

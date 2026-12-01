@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-alpha.2 · 1 December 2026
+
+- Added local Lucide icons, a searchable synthetic Design Lab and an unlinked visual route map.
+- Replaced fixed workspace canvas sizing with fluid layout and compact navigation.
+- Added connection-state cards, task-focused dashboard, draft policies and public feedback.
+- Added file navigation history, item actions, metadata lookup and compact details.
+- Added profile and account pages, device-local appearance controls, dark mode and compact minimal styling.
+- Added live account storage, UTC date range, format and sort controls, English string catalogue and release provenance.
+- Added list/grid browsing, independent row and menu controls, and synthetic UI regression evidence. Fixed wrapping of long account addresses at 320 pixels.
+
 ## 0.1.0-alpha.1 · 1 December 2026
 
 - Based on Nikola's deployed Node.js and PostgreSQL implementation. The working frontend has its own directory, and the published Assessment 1 prototype remains intact.

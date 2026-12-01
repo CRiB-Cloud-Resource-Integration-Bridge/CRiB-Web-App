@@ -1,0 +1,93 @@
+'use strict';
+
+function icon(name) {
+  return `<img class="ui-icon" src="/icons/${name}.svg" alt="" width="20" height="20">`;
+}
+
+function providerOverview(status) {
+  return `<div class="provider-list">${['Google Drive', 'OneDrive', 'Dropbox'].map((name, i) => {
+    const active = i === 0 && status === 'active';
+    const label = i ? 'Planned' : active ? 'Connected' : status === 'expired' ? 'Reconnect needed' : 'Available';
+    return `<article class="provider-tile ${i ? 'planned' : ''}">${icon(i ? 'cloud' : 'hard-drive')}
+      <strong>${name}</strong>${active ? '<span class="account-count" aria-label="1 active account">1</span>' : ''}
+      <small>${label}</small></article>`;
+  }).join('')}</div>`;
+}
+
+function appearanceControls() {
+  const selector = (key, values) => `<label class="pref-field">${key === 'theme' ? 'Theme' : 'Interface style'}
+    <select data-pref="${key}">${values.map(value =>
+      `<option value="${value}" ${preferences[key] === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
+  return selector('theme', ['system','light','dark']) + selector('style', ['standard','minimal']);
+}
+
+const preferences = {theme: 'system', style: 'standard'};
+const choices = {theme: ['system','light','dark'], style: ['standard','minimal']};
+for (const key of Object.keys(choices)) {
+  try {
+    const saved = localStorage.getItem('crib.' + key);
+    if (choices[key].includes(saved)) preferences[key] = saved;
+  } catch {}
+}
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function applyAppearance() {
+  document.documentElement.dataset.theme = preferences.theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : preferences.theme;
+  document.documentElement.dataset.style = preferences.style;
+}
+applyAppearance();
+systemDark.addEventListener('change', applyAppearance);
+document.addEventListener('change', event => {
+  const key = event.target.dataset.pref;
+  if (!Object.hasOwn(choices, key) || !choices[key].includes(event.target.value)) return;
+  preferences[key] = event.target.value;
+  applyAppearance();
+  if (!location.pathname.startsWith('/__')) {
+    try { localStorage.setItem('crib.' + key, preferences[key]); } catch {}
+  }
+});
+
+function dismissMenus(keep, returnFocus) {
+  document.querySelectorAll('details.action-menu[open],details.profile-menu[open]').forEach(menu => {
+    if (menu === keep) return;
+    menu.open = false;
+    if (returnFocus) menu.querySelector('summary').focus();
+  });
+}
+document.addEventListener('click', event => dismissMenus(event.target.closest('details'), false));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') dismissMenus(null, true);
+});
+
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && ['drive.google.com', 'docs.google.com'].includes(url.host)
+      && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+
+function statCard(label, value) {
+  return `<article class="card stat-card" data-component="UI-005-A"><div class="stat-label">${label}</div><strong class="stat-value">${value}</strong></article>`;
+}
+
+
+function resourceRow(item, typeName, modified) {
+  const id = esc(item.id);
+  const url = safeUrl(item.openUrl);
+  return `<div class="table-row resource-row" data-component="UI-006-A">
+    <a class="file-cell" href="#files" data-open-item="${id}">${icon(item.kind === 'folder' ? 'folder' : 'file')}<span>${esc(item.name)}</span></a>
+    <div class="muted">${esc(typeName)}</div><div class="muted">${esc(modified)}</div>
+    <details class="action-menu"><summary aria-label="Actions for ${esc(item.name)}">${icon('ellipsis')}</summary>
+      <div class="menu-panel"><button data-inspect="${id}">Details</button>
+        ${item.kind === 'folder' ? `<button data-open-item="${id}">Open folder</button>` : ''}
+        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Drive</a><button data-copy="${id}">Copy provider link</button>` : ''}
+        ${item.canDownload ? `<button data-row-download="${id}">Download file</button>` : ''}
+      </div></details></div>`;
+}

@@ -59,6 +59,24 @@ test('PostgreSQL sessions, Google sign-in and Drive stay scoped to the current a
     assert.equal(listing.items[0].name, '<team> notes.txt');
     assert.equal(listing.items[0].canDownload, true);
     await alice('/auth/drive/files?kind=unsupported', 400);
+    assert.deepEqual(await (await alice('/auth/drive/quota',200)).json(), {used:950,limit:1000,available:50});
+    await bob('/auth/drive/quota',409);
+    for (const q of ['after=2026-02-29','before=invalid','sort=bad','mime=invalid','after=2026-12-02&before=2026-12-01']) {
+        await alice('/auth/drive/files?' + q,400);
+    }
+    const exactDay = await (await alice('/auth/drive/files?after=2026-12-01&before=2026-12-01&mime=text/plain&sort=newest',200)).json();
+    assert.deepEqual(exactDay.items.map(item => item.id), ['fixture-denied-123','fixture-file-123']);
+    const first = await (await alice('/auth/drive/files?after=2026-12-01&sort=oldest&q=t',200)).json();
+    assert.ok(first.nextPageToken);
+    const next = await (await alice('/auth/drive/files?after=2026-12-01&sort=oldest&q=t&pageToken=' + first.nextPageToken,200)).json();
+    assert.equal(next.items[0].id, 'long-fixture-123');
+    assert.equal(next.nextPageToken, null);
+    assert.equal((await (await alice('/auth/drive/files?before=2026-11-30',200)).json()).items.length,0);
+    const sorted = await (await alice('/auth/drive/files?kind=file&sort=descending',200)).json();
+    const names = sorted.items.map(item => item.name);
+    assert.deepEqual(names,[...names].sort((a,b) => b.localeCompare(a)));
+    await alice('/auth/drive/items/fixture-folder-123',200);
+    await bob('/auth/drive/items/fixture-file-123',409);
     await alice('/auth/drive/files/absent-file-123/download', 404);
     await alice('/auth/drive/files/fixture-denied-123/download', 403);
     await alice('/auth/drive/files/fixture-large-123/download', 403);
@@ -94,12 +112,15 @@ test('password ownership, separate Drive grants and pending consent survive life
     const insufficient = await owner('/auth/google/callback?code=missing-scope&state=' + limited, 302);
     assert.match(insufficient.headers.get('location'), /drive_scope_missing/);
     await owner('/auth/drive/files', 409);
+    await consent(owner, 'quota-missing');
+    assert.deepEqual(await (await owner('/auth/drive/quota',200)).json(), {used:200,limit:null,available:null});
     await consent(owner, 'expired');
     const expired = await owner('/auth/drive/files', 409);
     assert.equal((await expired.json()).error.code, 'DRIVE_EXPIRED');
     await consent(owner, 'drive');
     await visitor('/auth/register', 201, {method: 'POST', body: {...body, email: crypto.randomUUID() + '@example.test'}});
     await consent(visitor, 'second-drive');
+    await visitor('/auth/drive/quota',502);
     await visitor('/auth/drive/files/fixture-file-123/download', 404);
     await owner('/auth/drive/files/fixture-file-123/download', 200);
     await consent(owner, 'revoke-error');

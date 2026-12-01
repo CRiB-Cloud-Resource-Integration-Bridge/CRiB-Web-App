@@ -1,5 +1,19 @@
 .env
 .env.*
 !.env.example
-node_modules/
+# Match dependency directories and local symlinks at any depth.
+node_modules
+.npm
+.pnpm-store
+**/.yarn/cache
+**/.yarn/unplugged
+**/.yarn/install-state.gz
+.pnp.*
+.venv
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 .DS_Store
+
+__pycache__/

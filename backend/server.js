@@ -31,6 +31,12 @@ app.use(
   })
 );
 
+app.get('/release', (_req, res) => {
+  const sha = process.env.RENDER_GIT_COMMIT || '';
+  res.set('Cache-Control', 'no-store').json({version: require('./package.json').version,
+    commit: /^[a-f0-9]{40}$/i.test(sha) ? sha.slice(0, 12) : null});
+});
+
 app.get('/healthz', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ ok: true });
 });
@@ -51,6 +57,10 @@ if (process.env.SHOW_IP === '1') {
     res.set('Cache-Control', 'no-store').json({ ip: req.ip, ips: req.ips, forwardedFor: req.get('x-forwarded-for') || null });
   });
 }
+
+app.get(['/__design', '/__sitemap'], (req, res) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow').sendFile(path.join(__dirname, '..', 'frontend', 'review.html'));
+});
 
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
 
