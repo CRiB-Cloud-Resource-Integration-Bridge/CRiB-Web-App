@@ -1,0 +1,11 @@
+#review { max-width: 1280px; margin: auto; padding: 1.5rem; }
+.map,.provider-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:1rem; }
+.map>.card,.provider-tile { padding:1.2rem; }
+.provider-tile { background:var(--surface); border:1px solid var(--border); border-radius:16px; }
+.provider-tile strong { margin-inline:8px; }
+.provider-tile small { display:block; margin-top:.7rem; color:var(--muted); }
+.account-count { padding:.2rem .5rem; background:var(--success); color:#26310a; border-radius:1rem; }
+.planned { border-style:dashed; background:var(--surface-soft); }
+.ui-icon { vertical-align:middle; flex:none; }
+.pref-field { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin:.8rem 0; }
+.sample-file { max-width:12rem; overflow-wrap:anywhere; }

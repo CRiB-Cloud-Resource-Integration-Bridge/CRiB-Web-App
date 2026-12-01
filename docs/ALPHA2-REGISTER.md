@@ -1,0 +1,7 @@
+# Alpha 2 implementation register
+
+Baseline 683af5e includes audited Alpha 1 (7a9661d). The active workspace inherited a capped canvas, row-wide links and conceptual dashboard copy. Review pages share vanilla components with the application and use local Lucide assets. Review IDs are maintained in frontend/js/review.js.
+
+| Stage | References | Work |
+| --- | --- | --- |
+| 1 | DEV-01–04, DEV-07 | Unlinked synthetic design catalogue and grouped visual route map, noindex headers, component identifiers, local Lucide license. |

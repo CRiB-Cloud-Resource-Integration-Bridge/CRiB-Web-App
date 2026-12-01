@@ -52,6 +52,10 @@ if (process.env.SHOW_IP === '1') {
   });
 }
 
+app.get(['/__design', '/__sitemap'], (req, res) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow').sendFile(path.join(__dirname, '..', 'frontend', 'review.html'));
+});
+
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
 
 app.use(

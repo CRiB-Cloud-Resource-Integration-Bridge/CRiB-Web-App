@@ -7,3 +7,7 @@
 - Added a release identifier and changelog in the app, file/folder filters, and downloads for eligible binary files up to 20 MB.
 - Retained existing auth and Drive routes, connection encryption, database schema, deployment settings and Google scopes. Email delivery and recovery are deferred.
 - Release audit corrected automatic Google/email account merging, callback state consumption, disconnect/revocation feedback and provider request timeouts. Download buffers and simultaneous provider transfers are bounded. Offline regression coverage includes tablet layout, pagination, expired grants, separate Drive accounts and password preservation.
+
+## 0.1.0-alpha.2 · 1 December 2026
+
+- Added local Lucide icons, a searchable synthetic Design Lab and an unlinked visual route map.
